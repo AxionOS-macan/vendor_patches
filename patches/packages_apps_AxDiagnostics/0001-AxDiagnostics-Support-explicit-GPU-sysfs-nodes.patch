@@ -1,4 +1,4 @@
-From 980de160a952b274f338954eae9b4f72c1c50520 Mon Sep 17 00:00:00 2001
+From e1591552132b32347d1d689d3518f68ee4815a77 Mon Sep 17 00:00:00 2001
 From: blazerpaul15 <blazerpaul15@gmail.com>
 Date: Sun, 20 Sep 2026 06:59:59 +0900
 Subject: [PATCH] AxDiagnostics: Support explicit GPU sysfs nodes

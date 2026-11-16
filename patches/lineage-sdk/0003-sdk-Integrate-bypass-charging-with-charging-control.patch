@@ -1,0 +1,120 @@
+From d9f5f821b1cfc4ad6fb1b1c949fc409bed7e6bf8 Mon Sep 17 00:00:00 2001
+From: Jonas Salo <salomannen1234@gmail.com>
+Date: Fri, 7 Aug 2026 21:20:02 +0200
+Subject: [PATCH] sdk: Integrate bypass charging with charging control
+
+
+diff --git a/lineage/lib/main/java/org/lineageos/platform/internal/health/ChargingControlNotification.java b/lineage/lib/main/java/org/lineageos/platform/internal/health/ChargingControlNotification.java
+index 7eecbb5a95ff73f82f040a4ff2571e6234b943e1..6e6fbac73d71f727813fadc77945546ef6674150 100644
+--- a/lineage/lib/main/java/org/lineageos/platform/internal/health/ChargingControlNotification.java
++++ b/lineage/lib/main/java/org/lineageos/platform/internal/health/ChargingControlNotification.java
+@@ -15,6 +15,7 @@ import android.content.BroadcastReceiver;
+ import android.content.Context;
+ import android.content.Intent;
+ import android.content.IntentFilter;
++import android.provider.Settings;
+ 
+ import org.lineageos.platform.internal.R;
+ 
+@@ -29,6 +30,7 @@ public class ChargingControlNotification {
+     private static final String ACTION_CHARGING_CONTROL_CANCEL_ONCE =
+             "lineageos.platform.intent.action.CHARGING_CONTROL_CANCEL_ONCE";
+     private static final String CHARGING_CONTROL_CHANNEL_ID = "LineageHealthChargingControl";
++    private static final String BYPASS_CHARGE_ACTIVE = "bypass_charge_active";
+ 
+     private final ChargingControlController mChargingControlController;
+ 
+@@ -106,6 +108,11 @@ public class ChargingControlNotification {
+     }
+ 
+     private void postChargingControlNotification(Long targetTime, int limit) {
++        if (isBypassChargingActive()) {
++            postBypassChargingNotification(limit);
++            return;
++        }
++
+         String title = mContext.getString(R.string.charging_control_notification_title);
+         String message;
+         if (targetTime != null) {
+@@ -146,6 +153,11 @@ public class ChargingControlNotification {
+     private void postChargingDoneNotification(Long targetTime, int limit) {
+         cancelChargingControlNotification();
+ 
++        if (isBypassChargingActive()) {
++            postBypassChargingNotification(limit);
++            return;
++        }
++
+         String title = mContext.getString(R.string.charging_control_notification_title);
+         String message;
+         if (targetTime != null) {
+@@ -184,6 +196,32 @@ public class ChargingControlNotification {
+         mNotificationManager.notify(CHARGING_CONTROL_NOTIFICATION_ID, notification.build());
+     }
+ 
++    private void postBypassChargingNotification(int level) {
++        Intent mainIntent = new Intent(INTENT_PARTS);
++        mainIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++        PendingIntent mainPendingIntent = PendingIntent.getActivity(mContext, 0, mainIntent,
++                PendingIntent.FLAG_IMMUTABLE);
++
++        Notification notification = new Notification.Builder(mContext,
++                CHARGING_CONTROL_CHANNEL_ID)
++                .setContentTitle(mContext.getString(
++                        R.string.bypass_charging_notification_title))
++                .setContentText(mContext.getString(
++                        R.string.bypass_charging_notification_content, level))
++                .setContentIntent(mainPendingIntent)
++                .setSmallIcon(R.drawable.ic_charging_control)
++                .setOngoing(true)
++                .build();
++
++        createNotificationChannelIfNeeded();
++        mNotificationManager.notify(CHARGING_CONTROL_NOTIFICATION_ID, notification);
++    }
++
++    private boolean isBypassChargingActive() {
++        return Settings.Global.getInt(mContext.getContentResolver(),
++                BYPASS_CHARGE_ACTIVE, 0) == 1;
++    }
++
+     private void createNotificationChannelIfNeeded() {
+         String id = CHARGING_CONTROL_CHANNEL_ID;
+         NotificationChannel channel = mNotificationManager.getNotificationChannel(id);
+diff --git a/lineage/res/res/values/strings.xml b/lineage/res/res/values/strings.xml
+index 5db677d5f6cfb1e654cb7e35bca63e007a1be2eb..5cf304395717dc2b5c57b512dc031c491787eebd 100644
+--- a/lineage/res/res/values/strings.xml
++++ b/lineage/res/res/values/strings.xml
+@@ -130,4 +130,6 @@
+     <string name="charging_control_notification_content_limit_reached">Battery is charged to %1$d%%</string>
+     <string name="charging_control_notification_content_target">Battery will be fully charged at %1$s</string>
+     <string name="charging_control_notification_content_target_reached">Battery is charged</string>
++    <string name="bypass_charging_notification_title">Bypass charging active</string>
++    <string name="bypass_charging_notification_content">Battery charging is paused at %1$d%%</string>
+ </resources>
+diff --git a/lineage/res/res/values/symbols.xml b/lineage/res/res/values/symbols.xml
+index 289d9b61185a1dd06c769e2cd3c408c7aa99e8e4..6e245aa762d4593640c5d3b061de1bee22057971 100644
+--- a/lineage/res/res/values/symbols.xml
++++ b/lineage/res/res/values/symbols.xml
+@@ -200,6 +200,8 @@
+     <java-symbol type="string" name="charging_control_notification_content_limit_reached" />
+     <java-symbol type="string" name="charging_control_notification_content_target" />
+     <java-symbol type="string" name="charging_control_notification_content_target_reached" />
++    <java-symbol type="string" name="bypass_charging_notification_title" />
++    <java-symbol type="string" name="bypass_charging_notification_content" />
+ 
+     <!-- Lockscreen rotation default -->
+     <java-symbol type="bool" name="config_lockScreenRotationEnabledByDefault" />
+diff --git a/sdk/src/java/lineageos/providers/LineageSettings.java b/sdk/src/java/lineageos/providers/LineageSettings.java
+index 8224f60a6a5f22e4c8d37d8768d297186f494eeb..80da7b5919f832f4313742502eee35e5de8148c6 100644
+--- a/sdk/src/java/lineageos/providers/LineageSettings.java
++++ b/sdk/src/java/lineageos/providers/LineageSettings.java
+@@ -1421,7 +1421,7 @@ public final class LineageSettings {
+ 
+         /** @hide */
+         public static final Validator CHARGING_CONTROL_LIMIT_VALIDATOR =
+-                new InclusiveIntegerRangeValidator(70, 100);
++                new InclusiveIntegerRangeValidator(0, 100);
+ 
+         /**
+          * Fast charging mode

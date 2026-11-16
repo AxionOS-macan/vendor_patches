@@ -1,4 +1,4 @@
-From f9ac78f0a42b3077a4b7c4550672955e7afe9cc1 Mon Sep 17 00:00:00 2001
+From c40b20de04b93f5fc1099c695a413c55fd9fca91 Mon Sep 17 00:00:00 2001
 From: blazerpaul15 <blazerpaul15@gmail.com>
 Date: Sun, 9 Aug 2026 09:28:28 +0900
 Subject: [PATCH] AxionParts: Add AOD brightness
@@ -6,7 +6,7 @@ Subject: [PATCH] AxionParts: Add AOD brightness
 Change-Id: I2d2af6f1e458140a6d6335a59114831ed656276d
 
 diff --git a/res/values/strings.xml b/res/values/strings.xml
-index 304a20dbf09c84b165b4806c3cceded5b739a740..60890063fa894db3c020076a55b88399d16c7c31 100644
+index 1f2a0d0322f40a8974cddb636332c34bfdb083d5..e13d28eac9b24482a477b9f5491a61dbc90e9544 100644
 --- a/res/values/strings.xml
 +++ b/res/values/strings.xml
 @@ -130,6 +130,13 @@

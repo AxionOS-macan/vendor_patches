@@ -1,4 +1,4 @@
-From 4f375777733016221881b6cdba19abcaf7c3ca4e Mon Sep 17 00:00:00 2001
+From dcc7fc7056450534e9f19ae3ae86060bc9584007 Mon Sep 17 00:00:00 2001
 From: Pranav Vashi <neobuddy89@gmail.com>
 Date: Mon, 31 Jan 2022 02:32:26 +0530
 Subject: [PATCH] KeyguardIndication: Fix glitchy charging info on lockscreen

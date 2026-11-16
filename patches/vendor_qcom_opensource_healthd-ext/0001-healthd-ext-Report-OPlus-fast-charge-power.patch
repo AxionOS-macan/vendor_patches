@@ -1,4 +1,4 @@
-From 2158f8216738140aa33ea5d48c22ea580648f0fe Mon Sep 17 00:00:00 2001
+From 2cd9fcc0a12d95fd63731f27519aba568095a2e2 Mon Sep 17 00:00:00 2001
 From: blazerpaul15 <blazerpaul15@gmail.com>
 Date: Sat, 25 Jul 2026 09:48:51 +0900
 Subject: [PATCH] healthd-ext: Report OPlus fast charge power

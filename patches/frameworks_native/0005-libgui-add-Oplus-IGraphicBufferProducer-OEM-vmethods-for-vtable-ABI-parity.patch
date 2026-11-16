@@ -1,4 +1,4 @@
-From 37f68ad4a7fe901ff32c9226fa7cb940f86d166e Mon Sep 17 00:00:00 2001
+From a6b0fe017fe483c9abeeee8c45523c173e8dc226 Mon Sep 17 00:00:00 2001
 From: 1vivy <1vivy@tutanota.com>
 Date: Wed, 15 Jul 2026 17:42:12 +0000
 Subject: [PATCH] libgui: add Oplus IGraphicBufferProducer OEM vmethods for

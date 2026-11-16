@@ -1,0 +1,36 @@
+From 31b94de78a1a809f24fdeb672c6a1e40ca3ac2c4 Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Sun, 1 Nov 2026 09:52:06 +0900
+Subject: [PATCH] Fix udfps icon animation alignment
+
+Change-Id: I39d738ad193a73baad1f9d1fef2830474666bba0
+
+diff --git a/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsAnimationHost.kt b/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsAnimationHost.kt
+index 1fd565e1ce59666f6ba87bd23e88f943a43d65b7..9d250fed92135e95e5860c764a173798dec917fa 100644
+--- a/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsAnimationHost.kt
++++ b/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsAnimationHost.kt
+@@ -62,7 +62,11 @@ class UdfpsAnimationHost @Inject constructor(
+             type = WindowManager.LayoutParams.TYPE_VOLUME_OVERLAY
+             flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                     WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
++                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                     WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
++            // Sensor bounds use full-display coordinates, including the system bar areas.
++            fitInsetsTypes = 0
++            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+             y = 0
+             setTrustedOverlay()
+diff --git a/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsAnimationInteractor.kt b/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsAnimationInteractor.kt
+index 89ee43f9a85bd42258e63b10f5927503e25f9a8a..b1777ae48b33d812c6a6b7d870951409adb18612 100644
+--- a/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsAnimationInteractor.kt
++++ b/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsAnimationInteractor.kt
+@@ -382,7 +382,7 @@ class UdfpsAnimationInteractor @Inject constructor(
+             R.dimen.udfps_animation_offset
+         ) * params.scaleFactor
+ 
+-        val offsetY = params.sensorBounds.top - (animationSize / 2) + animationOffset.toInt()
++        val offsetY = params.sensorBounds.centerY() - (animationSize / 2) + animationOffset.toInt()
+ 
+         _uiState.update {
+             it.copy(

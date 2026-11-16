@@ -1,4 +1,4 @@
-From d176f3af9ecaebde4d8e60685af632e562b8084e Mon Sep 17 00:00:00 2001
+From 67dc8492e373011becc506c34432ad078584567a Mon Sep 17 00:00:00 2001
 From: spkal01 <kalligeross@gmail.com>
 Date: Sun, 31 May 2026 17:00:13 +0300
 Subject: [PATCH] core: AHardwareBuffer fixes for oplus camera

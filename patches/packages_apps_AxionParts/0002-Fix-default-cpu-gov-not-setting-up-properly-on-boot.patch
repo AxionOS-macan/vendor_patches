@@ -1,4 +1,4 @@
-From 5f9a4bfc5ce9807d4946651ab8a4e9322d47b83e Mon Sep 17 00:00:00 2001
+From af580e84074928e4d736c095c600169fefeb45a1 Mon Sep 17 00:00:00 2001
 From: blazerpaul15 <blazerpaul15@gmail.com>
 Date: Thu, 8 Oct 2026 19:39:58 +0900
 Subject: [PATCH] Fix default cpu gov not setting up properly on boot

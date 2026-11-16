@@ -1,4 +1,4 @@
-From bbf0e7fffe846a91e72fe5d89a20afbf74d95f36 Mon Sep 17 00:00:00 2001
+From cdaa564d81621c352f22ebe722a05551e19da6ba Mon Sep 17 00:00:00 2001
 From: realahnet <syedmusicrealise@gmail.com>
 Date: Wed, 1 Jul 2026 00:54:38 +0500
 Subject: [PATCH] libcameraservice: Conditionally allow bypassing camera buffer

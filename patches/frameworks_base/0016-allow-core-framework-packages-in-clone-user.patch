@@ -1,0 +1,32 @@
+From ae35dec81d6861b56c200f39319731ad05cb866c Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Wed, 18 Nov 2026 18:49:57 +0900
+Subject: [PATCH] allow core framework packages in clone user
+
+Change-Id: I6d706bcbf12281549aacabee8c2408be6535b1f9
+
+diff --git a/core/res/res/values/axion_config.xml b/core/res/res/values/axion_config.xml
+index f65ba8749e94eaf0f8a8f005e6756655c9553ee3..7193417dd7d27343c7d4c15518f4b6c0e3f461e8 100644
+--- a/core/res/res/values/axion_config.xml
++++ b/core/res/res/values/axion_config.xml
+@@ -54,6 +54,20 @@
+         <item>com.android.providers.media</item>
+         <item>com.android.providers.downloads</item>
+         <item>com.android.providers.settings</item>
++        <!-- Core framework components cloned apps depend on -->
++        <item>android</item>
++        <item>com.android.permissioncontroller</item>
++        <item>com.google.android.permissioncontroller</item>
++        <item>com.android.webview</item>
++        <item>com.google.android.webview</item>
++        <item>com.android.credentialmanager</item>
++        <item>com.android.providers.media.module</item>
++        <item>com.google.android.providers.media.module</item>
++        <item>com.android.externalstorage</item>
++        <item>com.android.ext.services</item>
++        <item>com.google.android.ext.services</item>
++        <item>com.android.keychain</item>
++        <item>com.android.providers.calendar</item>
+     </string-array>
+ 
+     <string-array name="config_dualAppsSupportPackages">

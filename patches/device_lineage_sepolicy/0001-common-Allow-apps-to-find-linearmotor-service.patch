@@ -1,4 +1,4 @@
-From 758eb230361bc15ac8a335155e9b863bdb900b6e Mon Sep 17 00:00:00 2001
+From 7ced58ae1198bbf9d6484a4191f442ab4896f8eb Mon Sep 17 00:00:00 2001
 From: blazerpaul15 <blazerpaul15@gmail.com>
 Date: Wed, 15 Jul 2026 22:29:02 +0900
 Subject: [PATCH] common: Allow apps to find linearmotor service

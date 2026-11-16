@@ -34,7 +34,10 @@ apply_patches() (
         [ -d "$project_dir" ] || continue
         project_path=${project_dir%/}
         project_path=${project_path##*/}
-        project_path=${project_path//_/\/}
+        # Keep literal project names such as axion_sdk when they exist.
+        if [ ! -d "$top/$project_path" ]; then
+            project_path=${project_path//_/\/}
+        fi
         history_loaded=0
         history_ids=
         for patch in "$project_dir"*.patch; do

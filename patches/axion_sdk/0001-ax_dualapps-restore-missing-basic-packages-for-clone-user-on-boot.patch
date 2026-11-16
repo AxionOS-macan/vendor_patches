@@ -1,0 +1,78 @@
+From c32ebbd7ae43e9deff5c51d2892e0d2bbd99fbdf Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Wed, 18 Nov 2026 18:50:22 +0900
+Subject: [PATCH] [ax_dualapps] restore missing basic packages for clone user
+ on boot
+
+Change-Id: Id4ee9b7ce1f08f99f6d17976e000feb45c0c3c45
+
+diff --git a/ax_dualapps/server/src/com/android/server/axdualapps/AxDualAppsService.java b/ax_dualapps/server/src/com/android/server/axdualapps/AxDualAppsService.java
+index 8aeb9972f552e70855cbf842f45458d7cc6fe268..7649739f2c304cd37aeffa39c1a40e203be40e50 100644
+--- a/ax_dualapps/server/src/com/android/server/axdualapps/AxDualAppsService.java
++++ b/ax_dualapps/server/src/com/android/server/axdualapps/AxDualAppsService.java
+@@ -21,6 +21,7 @@ import android.content.Context;
+ import android.content.Intent;
+ import android.content.pm.ActivityInfo;
+ import android.content.pm.ApplicationInfo;
++import android.content.pm.PackageManager;
+ import android.content.pm.PackageManagerInternal;
+ import android.content.pm.ParceledListSlice;
+ import android.content.pm.ResolveInfo;
+@@ -38,6 +39,7 @@ import com.android.server.SystemService;
+ import com.android.server.appop.AppOpsService;
+ import com.android.server.pm.CrossProfileDomainInfo;
+ import com.android.server.pm.UserTypeDetails;
++import com.android.server.pm.pkg.PackageStateInternal;
+ import com.android.server.wm.ActivityTaskSupervisor;
+ import com.android.server.wm.AxDualAppsWmHelper;
+ 
+@@ -106,24 +108,39 @@ public class AxDualAppsService extends SystemService {
+         if (pmInternal == null) {
+             return;
+         }
+-        List<ApplicationInfo> installedApps = pmInternal.getInstalledApplications(0L, DUAL_APPS_USER_ID, SYSTEM_UID);
+-        if (installedApps == null || installedApps.isEmpty()) {
+-            return;
+-        }
+         List<String> toRemove = new ArrayList<>();
+-        for (ApplicationInfo app : installedApps) {
+-            if (isDualAppsUid(app)) {
+-                String pkg = app.packageName;
+-                if (!this.mConfig.isBasicPackage(pkg) && !this.mConfig.isDualAppEnabled(pkg)) {
+-                    toRemove.add(pkg);
++        List<ApplicationInfo> installedApps = pmInternal.getInstalledApplications(0L, DUAL_APPS_USER_ID, SYSTEM_UID);
++        if (installedApps != null) {
++            for (ApplicationInfo app : installedApps) {
++                if (isDualAppsUid(app)) {
++                    String pkg = app.packageName;
++                    if (!this.mConfig.isBasicPackage(pkg) && !this.mConfig.isDualAppEnabled(pkg)) {
++                        toRemove.add(pkg);
++                    }
+                 }
+             }
+         }
+-        if (!toRemove.isEmpty()) {
++        // Restore basic system packages (e.g. PermissionController, WebView) that an older
++        // allowlist removed from the clone user; cloned apps break without them.
++        List<String> toInstall = new ArrayList<>();
++        Set<String> basicPackages = new HashSet<>();
++        this.mConfig.addBasicPackages(basicPackages);
++        for (String pkg : basicPackages) {
++            PackageStateInternal ps = pmInternal.getPackageStateInternal(pkg);
++            if (ps != null && ps.getPkg() != null && ps.isSystem()
++                    && !ps.getUserStateOrDefault(DUAL_APPS_USER_ID).isInstalled()) {
++                toInstall.add(pkg);
++            }
++        }
++        if (!toRemove.isEmpty() || !toInstall.isEmpty()) {
+             pmInternal.commitPackageStateMutation(null, mutator -> {
+                 for (String pkg : toRemove) {
+                     mutator.forPackage(pkg).userState(DUAL_APPS_USER_ID).setInstalled(false);
+                 }
++                for (String pkg : toInstall) {
++                    mutator.forPackage(pkg).userState(DUAL_APPS_USER_ID).setInstalled(true)
++                            .setUninstallReason(PackageManager.UNINSTALL_REASON_UNKNOWN);
++                }
+             });
+         }
+     }

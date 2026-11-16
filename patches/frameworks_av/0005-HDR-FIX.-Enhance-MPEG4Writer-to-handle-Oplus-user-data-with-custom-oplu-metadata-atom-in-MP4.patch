@@ -1,7 +1,7 @@
-From 96dc3eea9fdcad968b12ab01e485c574cd0477b1 Mon Sep 17 00:00:00 2001
+From b91d6d228ab29a419a25867c080f95ed0687134d Mon Sep 17 00:00:00 2001
 From: Kill3rEz <98993017+Kill3rEz@users.noreply.github.com>
 Date: Wed, 17 Jun 2026 16:18:50 +0200
-Subject: [PATCH]  HDR FIX. Enhance MPEG4Writer to handle Oplus user data with
+Subject: [PATCH] HDR FIX. Enhance MPEG4Writer to handle Oplus user data with
  custom 'oplu' metadata atom in MP4.
 
 Ensures the 'udta' box is generated even without GPS data and writes a custom 'oplu' atom to safely store proprietary Oplus camera parameters (e.g., HDR and lens info) directly into the video container.

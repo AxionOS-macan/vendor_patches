@@ -1,4 +1,4 @@
-From 7361ef6d814c6e99062b18709ca8ade16c9311cd Mon Sep 17 00:00:00 2001
+From 37505d56d9a2e03ff9a4db671c8ab81339dde1b0 Mon Sep 17 00:00:00 2001
 From: Hecheng Yu <kde-yyds@qq.com>
 Date: Thu, 16 Apr 2026 19:37:11 +0800
 Subject: [PATCH] Allow init and vendor_init to access proc_type

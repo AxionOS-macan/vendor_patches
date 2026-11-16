@@ -1,4 +1,4 @@
-From 75d3daa5d608a67ebf11c5bb7127d744d16962f1 Mon Sep 17 00:00:00 2001
+From 0b29b97d2d67798b221b17d32e6511cb4142b483 Mon Sep 17 00:00:00 2001
 From: paulblazer15 <blazerpaul15@gmail.com>
 Date: Tue, 23 Jun 2026 12:55:11 +0200
 Subject: [PATCH] Settings: add selectable touch polling rates

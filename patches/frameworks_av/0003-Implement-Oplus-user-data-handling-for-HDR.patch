@@ -1,4 +1,4 @@
-From af971b56ed0325cd46a1ba9f09948077bc08596b Mon Sep 17 00:00:00 2001
+From 317a3f916a50d4ffb1c7cb0b9f397445d638724c Mon Sep 17 00:00:00 2001
 From: Kill3rEz <98993017+Kill3rEz@users.noreply.github.com>
 Date: Wed, 17 Jun 2026 16:04:28 +0200
 Subject: [PATCH] Implement Oplus user data handling for HDR

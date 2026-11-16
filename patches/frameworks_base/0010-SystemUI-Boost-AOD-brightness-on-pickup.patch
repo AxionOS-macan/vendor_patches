@@ -1,4 +1,4 @@
-From 8fbd8def884c3e729428c7de6142e9b9e96ee6ff Mon Sep 17 00:00:00 2001
+From a8469e65c578c74f82adf52a8151804e24ac9619 Mon Sep 17 00:00:00 2001
 From: Jonas Salo <salomannen1234@gmail.com>
 Date: Thu, 9 Jul 2026 22:36:25 +0200
 Subject: [PATCH] SystemUI: Boost AOD brightness on pickup

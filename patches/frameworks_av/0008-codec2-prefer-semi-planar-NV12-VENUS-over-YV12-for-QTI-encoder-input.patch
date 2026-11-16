@@ -1,4 +1,4 @@
-From 9198e30f35ba87f9fa021f8662afa20ea9e47753 Mon Sep 17 00:00:00 2001
+From df49d33b6dbb569b55bebb393b3bce7822f7cf5c Mon Sep 17 00:00:00 2001
 From: 1vivy <1vivy@tutanota.com>
 Date: Sun, 12 Jul 2026 10:16:22 +0000
 Subject: [PATCH] codec2: prefer semi-planar (NV12/VENUS) over YV12 for QTI

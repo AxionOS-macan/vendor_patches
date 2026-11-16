@@ -1,0 +1,110 @@
+From 4fc9dd3eaf3dceb60afa57584685dfe8632e0656 Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Mon, 9 Nov 2026 22:15:32 +0900
+Subject: [PATCH] systemui: clock: Fix clock cutout in QS
+
+Change-Id: I7a5e5a6ff6947c01910820c408d7d64cfafebbe0
+
+diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/statusbar/policy/ClockTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/statusbar/policy/ClockTest.kt
+index 07909a1c1a137debda62f2d347952540ccefdec6..32d021e4328d6ac54950abe6ecf99d3cf3217452 100644
+--- a/packages/SystemUI/multivalentTests/src/com/android/systemui/statusbar/policy/ClockTest.kt
++++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/statusbar/policy/ClockTest.kt
+@@ -17,8 +17,11 @@
+ package com.android.systemui.statusbar.policy
+ 
+ import android.content.res.Configuration
++import android.os.Bundle
+ import android.platform.test.annotations.DisableFlags
+ import android.platform.test.annotations.EnableFlags
++import android.view.View
++import android.view.ViewGroup
+ import androidx.test.ext.junit.runners.AndroidJUnit4
+ import androidx.test.filters.SmallTest
+ import com.android.systemui.Flags
+@@ -39,6 +42,44 @@ class ClockTest : SysuiTestCase() {
+         clock = Clock(context, null)
+     }
+ 
++    @Test
++    fun updateClock_matchParentLayoutParams_requestsLayout() {
++        prepareClockWithMatchParentLayoutParams()
++
++        clock.updateClock(true)
++
++        assertThat(clock.isLayoutRequested).isTrue()
++    }
++
++    @Test
++    fun dispatchDemoCommand_matchParentLayoutParams_requestsLayout() {
++        prepareClockWithMatchParentLayoutParams()
++
++        clock.dispatchDemoCommand("clock", Bundle().apply { putString("hhmm", "0600") })
++
++        assertThat(clock.isLayoutRequested).isTrue()
++    }
++
++    private fun prepareClockWithMatchParentLayoutParams() {
++        // Initialize the calendar without registering listeners for this unattached test view.
++        clock.visibility = View.GONE
++        clock.onAttachedToWindow()
++        clock.onDetachedFromWindow()
++        clock.layoutParams =
++            ViewGroup.LayoutParams(
++                ViewGroup.LayoutParams.MATCH_PARENT,
++                ViewGroup.LayoutParams.MATCH_PARENT,
++            )
++        clock.setSingleLine(true)
++        clock.text = "1:11 PM"
++        clock.measure(
++            View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.AT_MOST),
++            View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.AT_MOST),
++        )
++        clock.layout(0, 0, clock.measuredWidth, clock.measuredHeight)
++        assertThat(clock.isLayoutRequested).isFalse()
++    }
++
+     @Test
+     @EnableFlags(Flags.FLAG_SHADE_WINDOW_GOES_AROUND)
+     fun onConfigurationChanged_fontScaleChanges_paddingChanges() {
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java b/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
+index aaf836799b6cc7fd6f3edf2e2385ed319ecc3584..a03ad48cd71582bf4b14926b9f90390944cdc4c7 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
+@@ -364,11 +364,9 @@ public class Clock extends TextView implements
+         if (mDemoMode || mCalendar == null) return;
+         mCalendar.setTimeInMillis(System.currentTimeMillis());
+         CharSequence smallTime = getSmallTime();
+-        // Setting text actually triggers a layout pass (because the text view is set to
+-        // wrap_content width and TextView always relayouts for this). Avoid needless
+-        // relayout if the text didn't actually change.
++        // Avoid needless relayout if the text didn't actually change.
+         if (forceTextUpdate || !TextUtils.equals(smallTime, getText())) {
+-            setText(smallTime);
++            setClockText(smallTime);
+         }
+         setContentDescription(mContentDescriptionFormat.format(mCalendar.getTime()));
+     }
+@@ -377,6 +375,14 @@ public class Clock extends TextView implements
+         updateClock(false);
+     }
+ 
++    private void setClockText(CharSequence text) {
++        setText(text);
++        // Compose's AndroidView can supply MATCH_PARENT layout params even when it measures
++        // this clock at its content width. TextView may then skip requesting layout when the
++        // text changes, leaving wider times or AM/PM text clipped to the previous width.
++        requestLayout();
++    }
++
+     @Override
+     public void onTuningChanged(String key, String newValue) {
+         if (CLOCK_SECONDS.equals(key)) {
+@@ -586,7 +592,7 @@ public class Clock extends TextView implements
+             }
+             mCalendar.set(Calendar.MINUTE, mm);
+         }
+-        setText(getSmallTime());
++        setClockText(getSmallTime());
+         setContentDescription(mContentDescriptionFormat.format(mCalendar.getTime()));
+     }
+ 

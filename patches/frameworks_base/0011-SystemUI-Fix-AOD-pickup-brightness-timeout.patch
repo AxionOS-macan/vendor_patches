@@ -1,4 +1,4 @@
-From 352fe2ddb912552ee8633178c4741b5981a46901 Mon Sep 17 00:00:00 2001
+From ad4c390ca62a9ad98cc2d6a50f32b51b4871bb9e Mon Sep 17 00:00:00 2001
 From: Jonas Salo <salomannen1234@gmail.com>
 Date: Fri, 10 Jul 2026 10:58:18 +0200
 Subject: [PATCH] SystemUI: Fix AOD pickup brightness timeout

@@ -1,0 +1,131 @@
+From 053d4a737e3daae0c76fb0bad08544ec62102922 Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Mon, 23 Nov 2026 20:15:40 +0900
+Subject: [PATCH] SystemUI: Keep charging icon while bypass charging
+
+The charging icon follows the real charging state so it clears after
+unplug. Bypass charging pauses charging while the charger powers the
+device, so the icon turned white as if the charger was disconnected.
+
+Treat bypass charging with power connected as charging for the battery
+icon, so it stays charging with the bypass glyph and still clears once
+the charger is removed.
+
+Assisted-by: LLM
+Change-Id: I36914bfb45c603399c403b8f554354d12ffd29d2
+
+diff --git a/packages/SystemUI/src/com/android/systemui/battery/BatteryMeterView.java b/packages/SystemUI/src/com/android/systemui/battery/BatteryMeterView.java
+index 74cc3203fd2376e26462e0d9ce0c854f51573619..0068aa21d7e1e5522907b22429673f0447e94488 100644
+--- a/packages/SystemUI/src/com/android/systemui/battery/BatteryMeterView.java
++++ b/packages/SystemUI/src/com/android/systemui/battery/BatteryMeterView.java
+@@ -85,6 +85,8 @@ public class BatteryMeterView extends LinearLayout implements DarkReceiver {
+     private boolean mShowPercentAvailable;
+     private String mEstimateText = null;
+     private boolean mPluggedIn;
++    // Charger connected, even while bypass charging pauses the battery.
++    private boolean mPowerConnected;
+     private boolean mBypassCharging;
+     private boolean mPowerSaveEnabled;
+     private boolean mIsBatteryDefender;
+@@ -236,7 +238,20 @@ public class BatteryMeterView extends LinearLayout implements DarkReceiver {
+      * @param charging whether the device is actively charging
+      */
+     public void onBatteryLevelChanged(@IntRange(from = 0, to = 100) int level, boolean charging) {
++        onBatteryLevelChanged(level, charging, charging);
++    }
++
++    /**
++     * Update battery level
++     *
++     * @param level     int between 0 and 100 (representing percentage value)
++     * @param pluggedIn whether a power source is connected
++     * @param charging  whether the device is actively charging
++     */
++    public void onBatteryLevelChanged(@IntRange(from = 0, to = 100) int level, boolean pluggedIn,
++            boolean charging) {
+         boolean wasCharging = isCharging();
++        mPowerConnected = pluggedIn;
+         mPluggedIn = charging;
+         mLevel = level;
+         boolean isCharging = isCharging();
+@@ -292,7 +307,7 @@ public class BatteryMeterView extends LinearLayout implements DarkReceiver {
+         return getColorProfile(
+                 mPowerSaveEnabled,
+                 mIsBatteryDefender,
+-                mPluggedIn,
++                mPluggedIn || isBypassChargingWithPower(),
+                 mLevel <= 20);
+     }
+ 
+@@ -336,6 +351,9 @@ public class BatteryMeterView extends LinearLayout implements DarkReceiver {
+         }
+         mBypassCharging = bypassCharging;
+         mDrawable.setBypassCharging(bypassCharging);
++        // Bypass pauses charging, so it changes whether the icon shows as charging.
++        mDrawable.setCharging(isCharging());
++        updatePercentText();
+         if (NewStatusBarIcons.isEnabled()) {
+             setBatteryDrawableState(
+                     new BatteryDrawableState(
+@@ -780,7 +798,13 @@ public class BatteryMeterView extends LinearLayout implements DarkReceiver {
+ 
+     @VisibleForTesting
+     boolean isCharging() {
+-        return mPluggedIn && !mIsIncompatibleCharging;
++        return (mPluggedIn || isBypassChargingWithPower()) && !mIsIncompatibleCharging;
++    }
++
++    // Bypass charging stops charging the battery, but the device still runs on the charger,
++    // so keep showing it as charging until the charger is disconnected.
++    private boolean isBypassChargingWithPower() {
++        return mBypassCharging && mPowerConnected;
+     }
+ 
+     public void dump(PrintWriter pw, String[] args) {
+@@ -797,6 +821,7 @@ public class BatteryMeterView extends LinearLayout implements DarkReceiver {
+         pw.println("    mBatteryStateUnknown: " + mBatteryStateUnknown);
+         pw.println("    mIsIncompatibleCharging: " + mIsIncompatibleCharging);
+         pw.println("    mPluggedIn: " + mPluggedIn);
++        pw.println("    mPowerConnected: " + mPowerConnected);
+         pw.println("    mBypassCharging: " + mBypassCharging);
+         pw.println("    mLevel: " + mLevel);
+         pw.println("    mMode: " + mShowPercentMode);
+diff --git a/packages/SystemUI/src/com/android/systemui/battery/BatteryMeterViewController.java b/packages/SystemUI/src/com/android/systemui/battery/BatteryMeterViewController.java
+index 5b583744e8a74e0d5ec9252e70daec67e9c32f48..1c6f05b907577c478dcec5695f2fefbf8966c071 100644
+--- a/packages/SystemUI/src/com/android/systemui/battery/BatteryMeterViewController.java
++++ b/packages/SystemUI/src/com/android/systemui/battery/BatteryMeterViewController.java
+@@ -88,7 +88,7 @@ public class BatteryMeterViewController extends ViewController<BatteryMeterView>
+             new BatteryController.BatteryStateChangeCallback() {
+                 @Override
+                 public void onBatteryLevelChanged(int level, boolean pluggedIn, boolean charging) {
+-                    mView.onBatteryLevelChanged(level, charging);
++                    mView.onBatteryLevelChanged(level, pluggedIn, charging);
+                 }
+ 
+                 @Override
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/domain/interactor/BatteryInteractor.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/domain/interactor/BatteryInteractor.kt
+index a91deeef890a1f6f5309149609eabb2e0ea7bf65..9b36b732086c0a02f1180fe55ef5f2525338cda9 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/domain/interactor/BatteryInteractor.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/domain/interactor/BatteryInteractor.kt
+@@ -55,11 +55,19 @@ class BatteryInteractor @Inject constructor(
+     /**
+      * The battery is actively charging according to the battery controller.
+      *
++     * Bypass charging pauses charging while the charger powers the device, so it still counts as
++     * charging until the charger is disconnected.
++     *
+      * If an incompatible charger is detected, we do not consider the battery to be charging.
+      */
+     val isCharging =
+-        combine(repo.isCharging, repo.isIncompatibleCharging) { charging, incompatible ->
+-            !incompatible && charging
++        combine(
++            repo.isCharging,
++            repo.isPluggedIn,
++            repo.isBypassCharging,
++            repo.isIncompatibleCharging,
++        ) { charging, pluggedIn, bypass, incompatible ->
++            !incompatible && (charging || (pluggedIn && bypass))
+         }
+ 
+     /**

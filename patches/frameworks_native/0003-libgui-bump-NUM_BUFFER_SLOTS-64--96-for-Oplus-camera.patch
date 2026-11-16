@@ -1,4 +1,4 @@
-From 4b307fcaee0dafe349c03fc6c70d332621062e4e Mon Sep 17 00:00:00 2001
+From f84b8593ff7c00cfb76e5b57abb9bec661abdd46 Mon Sep 17 00:00:00 2001
 From: realahnet <syedmusicrealise@gmail.com>
 Date: Fri, 20 Mar 2026 00:18:22 +0000
 Subject: [PATCH] libgui: bump NUM_BUFFER_SLOTS 64->96 for Oplus camera

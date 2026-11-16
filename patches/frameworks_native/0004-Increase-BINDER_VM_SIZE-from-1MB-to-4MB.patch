@@ -1,4 +1,4 @@
-From 61bca0c7b3dd91fd3000f9264d63162adf6f7787 Mon Sep 17 00:00:00 2001
+From a885d0667ecc4398be87d1b9052963598427b26d Mon Sep 17 00:00:00 2001
 From: Kill3rEz <98993017+Kill3rEz@users.noreply.github.com>
 Date: Fri, 5 Jun 2026 18:49:06 +0200
 Subject: [PATCH] Increase BINDER_VM_SIZE from 1MB to 4MB

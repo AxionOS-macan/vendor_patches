@@ -1,0 +1,26 @@
+From b7cbebe7d7a5657d8e183c77ec13843b08c15a82 Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Sun, 22 Nov 2026 17:49:40 +0900
+Subject: [PATCH] config: Expose device bypass charging capability to SystemUI
+
+Devices set BYPASS_CHARGE_SUPPORTED := true before inheriting this
+config to enable persist.sys.battery_bypass_supported.
+
+Change-Id: I1ee341c3fd35fdc010467494788a69d7030d4cc6
+
+diff --git a/config/common.mk b/config/common.mk
+index 067b017914b57a58640eee11b0bbfb6b8d70d833..f958f3ddad175de2338eb03134c197ff67fd67ad 100644
+--- a/config/common.mk
++++ b/config/common.mk
+@@ -50,6 +50,11 @@ endif
+ PRODUCT_PRODUCT_PROPERTIES += persist.sys.strictmode.disable=true
+ endif
+ 
++# Expose the device-specific bypass charging capability to SystemUI.
++BYPASS_CHARGE_SUPPORTED ?= false
++PRODUCT_PRODUCT_PROPERTIES += \
++    persist.sys.battery_bypass_supported=$(BYPASS_CHARGE_SUPPORTED)
++
+ # Backup Tool
+ PRODUCT_COPY_FILES += \
+     vendor/lineage/prebuilt/common/bin/backuptool.sh:install/bin/backuptool.sh \

@@ -1,0 +1,59 @@
+From ad6e469206df62ab01c3df43a1699beb0493a0d2 Mon Sep 17 00:00:00 2001
+From: Jonas Salo <salomannen1234@gmail.com>
+Date: Sat, 15 Aug 2026 00:09:19 +0200
+Subject: [PATCH] Parts: Clamp charging limit to slider range
+
+Change-Id: Ife7aa0b9d128c23795baf35e36475f69974f13c3
+
+diff --git a/src/org/lineageos/lineageparts/health/ChargingLimitPreference.java b/src/org/lineageos/lineageparts/health/ChargingLimitPreference.java
+index a136fee124c4e02cd29f87ce8e098478f1fafe29..b5267e90a03258d3e5722321ecc8279e7a6f5c49 100644
+--- a/src/org/lineageos/lineageparts/health/ChargingLimitPreference.java
++++ b/src/org/lineageos/lineageparts/health/ChargingLimitPreference.java
+@@ -24,6 +24,8 @@ import org.lineageos.lineageparts.R;
+ public class ChargingLimitPreference extends SliderPreference
+         implements Slider.OnSliderTouchListener {
+     private static final String TAG = ChargingLimitPreference.class.getSimpleName();
++    private static final int MIN_CHARGING_LIMIT = 70;
++    private static final int MAX_CHARGING_LIMIT = 100;
+ 
+     private Slider mSlider;
+ 
+@@ -49,10 +51,10 @@ public class ChargingLimitPreference extends SliderPreference
+         mSlider.setLabelBehavior(LabelFormatter.LABEL_FLOATING);
+         mSlider.setStepSize(1);
+         mSlider.setTickVisible(false);
+-        mSlider.setValueFrom(70);
+-        mSlider.setValueTo(100);
++        mSlider.setValueFrom(MIN_CHARGING_LIMIT);
++        mSlider.setValueTo(MAX_CHARGING_LIMIT);
+ 
+-        int currLimit = getSetting();
++        int currLimit = clampToSliderRange(getSetting());
+         mSlider.setValue(currLimit);
+         updateValue(currLimit);
+     }
+@@ -70,10 +72,11 @@ public class ChargingLimitPreference extends SliderPreference
+     }
+ 
+     public void setValue(final int value) {
++        final int clampedValue = clampToSliderRange(value);
+         if (mSlider != null) {
+-            mSlider.setValue(value);
++            mSlider.setValue(clampedValue);
+         }
+-        updateValue(value);
++        updateValue(clampedValue);
+     }
+ 
+     protected int getSetting() {
+@@ -84,6 +87,10 @@ public class ChargingLimitPreference extends SliderPreference
+         mHealthInterface.setLimit(chargingLimit);
+     }
+ 
++    private int clampToSliderRange(final int value) {
++        return Math.max(MIN_CHARGING_LIMIT, Math.min(MAX_CHARGING_LIMIT, value));
++    }
++
+     private void updateValue(final int value) {
+         if (value > 0 && mChargingLimitValue != null) {
+             mChargingLimitValue.setText(

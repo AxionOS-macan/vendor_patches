@@ -1,4 +1,4 @@
-From 4aefa953f967d4a744300043a125f956e2f4fe5d Mon Sep 17 00:00:00 2001
+From 97b2f8ac20c487af6d504ec9ab0ac9e95961788e Mon Sep 17 00:00:00 2001
 From: Jonas Salo <salomannen1234@gmail.com>
 Date: Thu, 9 Jul 2026 21:34:04 +0200
 Subject: [PATCH] SystemUI: Allow custom binary AOD brightness levels

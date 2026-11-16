@@ -1,4 +1,4 @@
-From 5bc84f0ee29d74c11c85477179afc24ece008ae5 Mon Sep 17 00:00:00 2001
+From cadba63e09d14ed30f05b08d697a06f6f0165367 Mon Sep 17 00:00:00 2001
 From: Hecheng Yu <kde-yyds@qq.com>
 Date: Sun, 31 May 2026 19:02:32 +0800
 Subject: [PATCH] CameraService: Add OnePlus camera extension support for zoom

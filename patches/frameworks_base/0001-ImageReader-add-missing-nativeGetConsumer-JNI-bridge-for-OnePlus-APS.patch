@@ -1,4 +1,4 @@
-From 7dd9cee037a057f8c435de5be3008d3421187dc8 Mon Sep 17 00:00:00 2001
+From 126f7e787ab6c5db7c353217b4df219e1728850b Mon Sep 17 00:00:00 2001
 From: 1vivy <1vivy@tutanota.com>
 Date: Mon, 6 Jul 2026 17:59:29 +0200
 Subject: [PATCH] ImageReader: add missing nativeGetConsumer JNI bridge for

@@ -1,4 +1,4 @@
-From 63033f128f2072e24e2592908cfbee4964d50700 Mon Sep 17 00:00:00 2001
+From 6c0f2b034326f3296e565b38fe7a326015077382 Mon Sep 17 00:00:00 2001
 From: realahnet <syedmusicrealise@gmail.com>
 Date: Tue, 23 Jun 2026 20:13:58 +0000
 Subject: [PATCH] nativewindow: Recognize Qualcomm vendor YUV formats in

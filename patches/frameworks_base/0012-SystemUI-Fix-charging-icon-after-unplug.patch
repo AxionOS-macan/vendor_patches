@@ -1,4 +1,4 @@
-From cafaa26703bad671880ac3cf44fda23d15a2e000 Mon Sep 17 00:00:00 2001
+From b64c918b772340632f232666bca16235c80aa3af Mon Sep 17 00:00:00 2001
 From: blazerpaul15 <blazerpaul15@gmail.com>
 Date: Sun, 23 Aug 2026 15:49:01 +0900
 Subject: [PATCH] SystemUI: Fix charging icon after unplug

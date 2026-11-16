@@ -1,4 +1,4 @@
-From 537982a06277404c7989be3cb978b94e6913e5dd Mon Sep 17 00:00:00 2001
+From d49d5a90940b1cd417e6739d0a564f88da925ed6 Mon Sep 17 00:00:00 2001
 From: Jonas Salo <salomannen1234@gmail.com>
 Date: Fri, 26 Jun 2026 17:16:13 +0200
 Subject: [PATCH] nativewindow: align Oplus camera buffer handling
