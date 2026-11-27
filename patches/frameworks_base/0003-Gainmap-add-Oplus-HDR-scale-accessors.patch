@@ -1,4 +1,4 @@
-From 7075a9525daf94c657e11a327a931188b856d98f Mon Sep 17 00:00:00 2001
+From e5b18b8a17c24051cd7d886fd5d5ecd3e38391ca Mon Sep 17 00:00:00 2001
 From: Jonas Salo <salomannen1234@gmail.com>
 Date: Wed, 8 Jul 2026 17:46:56 +0200
 Subject: [PATCH] Gainmap: add Oplus HDR scale accessors

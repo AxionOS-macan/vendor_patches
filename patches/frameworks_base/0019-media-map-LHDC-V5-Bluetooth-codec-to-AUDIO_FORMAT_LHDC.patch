@@ -1,0 +1,44 @@
+From c22b57f536a8d182419c49ddec9fdf9daf0c9cb6 Mon Sep 17 00:00:00 2001
+From: RaB1DLANDMINE <rabidlandmine@proton.me>
+Date: Thu, 30 Jul 2026 00:27:30 +0100
+Subject: [PATCH] media: map LHDC V5 Bluetooth codec to AUDIO_FORMAT_LHDC
+
+Add AUDIO_FORMAT_LHDC and translate SOURCE_CODEC_TYPE_LHDCV5 in bluetoothA2dpCodecToAudioFormat(). Previously LHDC fell through to AUDIO_FORMAT_DEFAULT, so AudioPolicyManager could not distinguish it and routed it to the DSP-offload HAL where it can't be encoded (silence). Tagging it with its real format lets APM route LHDC to the software 'bluetooth' HAL module.
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+Change-Id: If4900ecdceb9e2a2aaae6b8617fce88c0b86642d
+
+diff --git a/media/java/android/media/AudioSystem.java b/media/java/android/media/AudioSystem.java
+index 442fc38d13d9c0f1e62e373dfbfd1a2ba092bae0..93dfc390e4b1734ce3055cd9105b17d848aa4a60 100644
+--- a/media/java/android/media/AudioSystem.java
++++ b/media/java/android/media/AudioSystem.java
+@@ -248,6 +248,8 @@ public class AudioSystem
+     /** @hide */
+     public static final int AUDIO_FORMAT_LDAC           = 0x23000000;
+     /** @hide */
++    public static final int AUDIO_FORMAT_LHDC           = 0x28000000;
++    /** @hide */
+     public static final int AUDIO_FORMAT_LC3            = 0x2B000000;
+     /** @hide */
+     public static final int AUDIO_FORMAT_OPUS           = 0x08000000;
+@@ -263,6 +265,7 @@ public class AudioSystem
+             AUDIO_FORMAT_APTX,
+             AUDIO_FORMAT_APTX_HD,
+             AUDIO_FORMAT_LDAC,
++            AUDIO_FORMAT_LHDC,
+             AUDIO_FORMAT_LC3,
+             AUDIO_FORMAT_OPUS,
+             AUDIO_FORMAT_OPUS_HI_RES,
+@@ -350,6 +353,12 @@ public class AudioSystem
+                 return AudioSystem.AUDIO_FORMAT_APTX_HD;
+             case BluetoothCodecConfig.SOURCE_CODEC_TYPE_LDAC:
+                 return AudioSystem.AUDIO_FORMAT_LDAC;
++            case BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV5:
++                // LHDC is a software (Savitech) codec, not DSP-offloadable. Tagging it
++                // with its real audio format (instead of DEFAULT) lets AudioPolicyManager
++                // route it to the software "bluetooth" HAL module instead of the offload
++                // "primary" (PAL) module.
++                return AudioSystem.AUDIO_FORMAT_LHDC;
+             case BluetoothCodecConfig.SOURCE_CODEC_TYPE_LC3:
+                 return AudioSystem.AUDIO_FORMAT_LC3;
+             case BluetoothCodecConfig.SOURCE_CODEC_TYPE_OPUS:

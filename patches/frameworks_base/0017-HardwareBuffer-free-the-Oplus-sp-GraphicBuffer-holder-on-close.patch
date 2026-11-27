@@ -1,4 +1,4 @@
-From 61526611d8c3a22b47a6ea52740da9918710ac9d Mon Sep 17 00:00:00 2001
+From 7b0f2d3d20c778a66c6fab9303da8551143428c2 Mon Sep 17 00:00:00 2001
 From: blazerpaul15 <blazerpaul15@gmail.com>
 Date: Sun, 22 Nov 2026 10:21:40 +0900
 Subject: [PATCH] HardwareBuffer: free the Oplus sp<GraphicBuffer> holder on

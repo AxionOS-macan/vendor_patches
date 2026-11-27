@@ -1,4 +1,4 @@
-From 053d4a737e3daae0c76fb0bad08544ec62102922 Mon Sep 17 00:00:00 2001
+From 3f3e7b983a98fdc63157a929ed63c9fd73164170 Mon Sep 17 00:00:00 2001
 From: blazerpaul15 <blazerpaul15@gmail.com>
 Date: Mon, 23 Nov 2026 20:15:40 +0900
 Subject: [PATCH] SystemUI: Keep charging icon while bypass charging

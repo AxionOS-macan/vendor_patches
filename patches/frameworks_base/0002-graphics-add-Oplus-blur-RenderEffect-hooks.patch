@@ -1,4 +1,4 @@
-From 8435d8e4c34f3bb22026d4b0e281be1ff914d01d Mon Sep 17 00:00:00 2001
+From 004257ee60b61d178895a8c9d50e96aded637a99 Mon Sep 17 00:00:00 2001
 From: Jonas Salo <salomannen1234@gmail.com>
 Date: Wed, 8 Jul 2026 17:40:13 +0200
 Subject: [PATCH] graphics: add Oplus blur RenderEffect hooks

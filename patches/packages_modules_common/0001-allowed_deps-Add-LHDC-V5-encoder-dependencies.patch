@@ -1,0 +1,49 @@
+From e021fe22545519267b8a7107eb0dc568031804ae Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Fri, 27 Nov 2026 16:13:11 +0900
+Subject: [PATCH] allowed_deps: Add LHDC V5 encoder dependencies
+
+com.android.bt now bundles liblhdcv5BT_enc (external/liblhdcv5), which
+links the Rust LHDC V5 encoder and pulls in tracing-subscriber and its
+crates. List them so the droidcore apex-allowed-deps-check passes.
+
+Assisted-by: LLM
+Change-Id: Ie246e82f9e5b086bdb3eda5328a8422a3bf6427d
+
+diff --git a/build/allowed_deps.txt b/build/allowed_deps.txt
+index bc841d72ee022160976493901f76f32431f4baa6..57377857ce3cf87ef4f5bbb5783bcf019cdf3b68 100644
+--- a/build/allowed_deps.txt
++++ b/build/allowed_deps.txt
+@@ -966,6 +966,8 @@ libldacBT_abr(minSdkVersion:33)
+ libldacBT_abr(minSdkVersion:Tiramisu)
+ libldacBT_enc(minSdkVersion:33)
+ libldacBT_enc(minSdkVersion:Tiramisu)
++liblhdcv5_encoder_rust(minSdkVersion:36)
++liblhdcv5BT_enc(minSdkVersion:36)
+ liblibc(minSdkVersion:29)
+ liblibc.rust_sysroot(minSdkVersion:29)
+ libLibGuiProperties(minSdkVersion:29)
+@@ -1154,6 +1156,7 @@ libserde(minSdkVersion:29)
+ libserde_json(minSdkVersion:29)
+ libserviceconnectivityjni(minSdkVersion:30)
+ libsfplugin_ccodec_utils(minSdkVersion:29)
++libsharded_slab(minSdkVersion:29)
+ libsignal_hook_registry(minSdkVersion:29)
+ libslab(minSdkVersion:29)
+ libsmallvec(minSdkVersion:29)
+@@ -1230,6 +1233,7 @@ libtflite_kernel_utils(minSdkVersion:apex_inherit)
+ libtflite_static(minSdkVersion:(no version))
+ libtflite_static(minSdkVersion:30)
+ libthiserror(minSdkVersion:29)
++libthread_local(minSdkVersion:29)
+ libtinyvec(minSdkVersion:29)
+ libtinyvec_macros(minSdkVersion:29)
+ libtinyxml2(minSdkVersion:31)
+@@ -1246,6 +1250,7 @@ libtower_layer(minSdkVersion:29)
+ libtower_service(minSdkVersion:29)
+ libtracing(minSdkVersion:29)
+ libtracing_core(minSdkVersion:29)
++libtracing_subscriber(minSdkVersion:29)
+ libtry_lock(minSdkVersion:29)
+ libtsi(minSdkVersion:30)
+ libtsi_interface(minSdkVersion:30)

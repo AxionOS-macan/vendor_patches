@@ -1,4 +1,4 @@
-From ae35dec81d6861b56c200f39319731ad05cb866c Mon Sep 17 00:00:00 2001
+From 1a6f51a0f57f2d97b699c082017a79a5e82a7ec3 Mon Sep 17 00:00:00 2001
 From: blazerpaul15 <blazerpaul15@gmail.com>
 Date: Wed, 18 Nov 2026 18:49:57 +0900
 Subject: [PATCH] allow core framework packages in clone user
