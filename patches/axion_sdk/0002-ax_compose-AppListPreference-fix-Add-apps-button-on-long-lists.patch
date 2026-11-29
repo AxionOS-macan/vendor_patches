@@ -1,0 +1,36 @@
+From 594174c06295901c836a99d293388ea959882cc5 Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Mon, 30 Nov 2026 00:13:51 +0900
+Subject: [PATCH] [ax_compose] AppListPreference: fix Add apps button on long
+ lists
+
+Clipping the card to a shape with uneven corner radii turns its outline
+into a Path, and Compose hit-tests path outlines by intersecting a
+0.01px box with the path. On very tall cards (64+ apps in the Package
+Freezer list) that intersection loses float precision and comes back
+empty, so taps near the bottom of the card, including the "Add apps"
+button, were silently dropped.
+
+Draw the rounded background with background(color, shape) instead of
+clipping. Content is padded inside the card, so it looks the same.
+
+Assisted-by: LLM
+Change-Id: I10476e149885d40b735d6a0212ba7c58a8dfcd73
+
+diff --git a/ax_compose/src/com/android/axion/compose/preferences/AppListPreference.kt b/ax_compose/src/com/android/axion/compose/preferences/AppListPreference.kt
+index 987c23c444e7dd92ca3d4160dec54ad54b1157ea..a928c8380bf4fd39061371a1440ec337580a9c30 100644
+--- a/ax_compose/src/com/android/axion/compose/preferences/AppListPreference.kt
++++ b/ax_compose/src/com/android/axion/compose/preferences/AppListPreference.kt
+@@ -121,8 +121,10 @@ fun AppListPreference(
+         modifier =
+             modifier
+                 .fillMaxWidth()
+-                .clip(shape)
+-                .background(MaterialTheme.colorScheme.surfaceBright)
++                // Draw the shape instead of clipping to it: a clip with uneven corner radii
++                // becomes a Path outline, and Compose's path hit-test loses float precision
++                // on very tall cards (~64+ apps), so taps on "Add apps" were dropped.
++                .background(MaterialTheme.colorScheme.surfaceBright, shape)
+                 .padding(
+                     horizontal = PreferenceTokens.PaddingHorizontal,
+                     vertical = PreferenceTokens.PaddingVertical,
