@@ -1,0 +1,163 @@
+From 10656f8598d22f66cc0eba80f7a6f18987b85f0e Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Sun, 29 Nov 2026 19:53:56 +0900
+Subject: [PATCH] surfaceflinger: Hold idle refresh rate against sporadic
+ frames
+
+On MRR panels, once the idle timer drops the display to its idle rate,
+a single stray frame (a scrollbar fade, a late redraw after a fling)
+re-runs content detection. The layer still counts as active but has too
+few frames to resolve a rate, so it votes Max and the panel jumps back to
+the peak rate, then idles again. Each round trip is a full mode switch
+and shows as flicker 2-3 times every time scrolling stops.
+
+Add an idle upshift hold: after an idle drop, an upshift without touch
+needs N buffer updates, each within 50ms of the previous one. Isolated
+frames and short passive animations stay at the idle rate. Touch, display
+power-on and display manager policy changes bypass the hold, and an
+upshift held back is re-evaluated as soon as enough frames arrived.
+
+Disabled by default. Enable with ro.surface_flinger.idle_upshift_frames,
+debug.sf.idle_upshift_frames overrides it for testing.
+
+Assisted-by: LLM
+Change-Id: I99d2e690f525559e48338bc79121a9e4789d58a0
+
+diff --git a/services/surfaceflinger/Scheduler/Scheduler.cpp b/services/surfaceflinger/Scheduler/Scheduler.cpp
+index 18e6fccddf33668a8e139d19a8152b0c2b9cc145..63131a935e7e901f6ff7087d79171cdf2fb8bdaa 100644
+--- a/services/surfaceflinger/Scheduler/Scheduler.cpp
++++ b/services/surfaceflinger/Scheduler/Scheduler.cpp
+@@ -66,6 +66,10 @@ Scheduler::Scheduler(ICompositor& compositor, ISchedulerCallback& callback, Feat
+         mVsyncConfiguration(factory.createVsyncConfiguration(activeRefreshRate)),
+         mVsyncModulator(sp<VsyncModulator>::make(mVsyncConfiguration->getCurrentConfigs())),
+         mRefreshRateStats(std::make_unique<RefreshRateStats>(timeStats, activeRefreshRate)),
++        mIdleUpshiftFrames(base::GetIntProperty("debug.sf.idle_upshift_frames",
++                                                base::GetIntProperty(
++                                                        "ro.surface_flinger.idle_upshift_frames",
++                                                        0))),
+         mSchedulerCallback(callback) {}
+ 
+ Scheduler::~Scheduler() {
+@@ -1008,6 +1012,20 @@ void Scheduler::recordLayerHistory(int32_t id, const LayerProps& layerProps, nse
+     if (pacesetterSelectorPtr()->canSwitch()) {
+         mLayerHistory.record(id, layerProps, presentTime, now, updateType);
+     }
++
++    // Count frames (not layers) while holding the idle refresh rate.
++    if (updateType == LayerHistory::LayerUpdateType::Buffer &&
++        mIdleHoldArmed.load(std::memory_order_relaxed)) {
++        const nsecs_t last = mIdleHoldLastFrame.load(std::memory_order_relaxed);
++        if (now - last >= kIdleUpshiftSameFrame) {
++            if (now - last > kIdleUpshiftMaxGap) {
++                mIdleHoldFrames.store(1, std::memory_order_relaxed);
++            } else {
++                mIdleHoldFrames.fetch_add(1, std::memory_order_relaxed);
++            }
++            mIdleHoldLastFrame.store(now, std::memory_order_relaxed);
++        }
++    }
+ }
+ 
+ void Scheduler::setModeChangePending(PhysicalDisplayId displayId, bool pending) {
+@@ -1562,7 +1580,13 @@ auto Scheduler::applyPolicy(S Policy::* statePtr, T&& newState,
+             currentStateMap.emplace_or_replace(*displayId, std::forward<T>(newState));
+         } else {
+             auto& currentState = mPolicy.*statePtr;
+-            if (currentState == newState) return {};
++            bool reevaluate = false;
++            if constexpr (std::is_same_v<S, LayerHistory::Summary>) {
++                // An upshift held back by the idle hold must be re-evaluated once enough frames
++                // arrived, even if the content summary itself did not change.
++                reevaluate = mIdleHoldBlocked && idleHoldSatisfied(systemTime());
++            }
++            if (currentState == newState && !reevaluate) return {};
+             currentState = std::forward<T>(newState);
+         }
+ 
+@@ -1581,6 +1605,41 @@ auto Scheduler::applyPolicy(S Policy::* statePtr, T&& newState,
+                             .value();
+         }
+ 
++        if (mIdleUpshiftFrames > 0) {
++            const auto pacesetterId = FTL_FAKE_GUARD(mDisplayLock, *mPacesetterDisplayId);
++            const auto& currentModeOpt = mPolicy.modeOpt[pacesetterId];
++            const bool isUpshift = currentModeOpt && modeOpt &&
++                    isStrictlyLess(currentModeOpt->fps, modeOpt->fps);
++
++            // Applies to content updates and to the idle timer resetting; touch and display
++            // power transitions are excluded through their signals.
++            if (mIdleHoldArmed.load(std::memory_order_relaxed) && isUpshift &&
++                modeChoices.size() == 1 && !consideredSignals.touch &&
++                mPolicy.touch != TouchState::Active && !consideredSignals.idle && !consideredSignals.powerOnImminent &&
++                !idleHoldSatisfied(systemTime())) {
++                // Sporadic content after idle: stay at the idle refresh rate.
++                mIdleHoldBlocked = true;
++                SFTRACE_FORMAT_INSTANT("IdleUpshiftHold %s -> %s (frames=%d)",
++                                       to_string(currentModeOpt->fps).c_str(),
++                                       to_string(modeOpt->fps).c_str(),
++                                       mIdleHoldFrames.load(std::memory_order_relaxed));
++                return {};
++            }
++
++            if (consideredSignals.idle) {
++                if (!mIdleHoldArmed.load(std::memory_order_relaxed)) {
++                    mIdleHoldFrames.store(0, std::memory_order_relaxed);
++                    mIdleHoldLastFrame.store(0, std::memory_order_relaxed);
++                    mIdleHoldArmed.store(true, std::memory_order_relaxed);
++                }
++                mIdleHoldBlocked = false;
++            } else if (isUpshift || consideredSignals.touch ||
++                       mPolicy.touch == TouchState::Active ||
++                       consideredSignals.powerOnImminent) {
++                disarmIdleHold();
++            }
++        }
++
+         modeRequests.reserve(modeChoices.size());
+         emitModeChangedEvents.reserve(modeChoices.size());
+         for (auto& [id, choice] : modeChoices) {
+@@ -1736,6 +1795,9 @@ FrameRateMode Scheduler::getPreferredDisplayMode() {
+     // Make sure the stored mode is up to date.
+     mPolicy.modeOpt[pacesetterId] = frameRateMode;
+ 
++    // Display manager policy changed (e.g. per-app refresh rate): never hold against it.
++    disarmIdleHold();
++
+     return frameRateMode;
+ }
+ 
+diff --git a/services/surfaceflinger/Scheduler/Scheduler.h b/services/surfaceflinger/Scheduler/Scheduler.h
+index c9410f92b185858e7ed36daab2602aabc680cfc2..3b418a347db0b02edc22915f8e45bfa8686601a6 100644
+--- a/services/surfaceflinger/Scheduler/Scheduler.h
++++ b/services/surfaceflinger/Scheduler/Scheduler.h
+@@ -560,6 +560,30 @@ private:
+     // Used to choose refresh rate if content detection is enabled.
+     LayerHistory mLayerHistory;
+ 
++    // Idle upshift hold: once the idle timer has dropped the pacesetter to its idle refresh rate,
++    // isolated frames (e.g. a scrollbar fade or a single stray redraw after a fling) must not
++    // bounce it straight back to a higher rate. An upshift without touch is only allowed after
++    // mIdleUpshiftFrames buffer updates, each within kIdleUpshiftMaxGap of the previous one.
++    // Disabled when mIdleUpshiftFrames <= 0 (ro.surface_flinger.idle_upshift_frames, overridable
++    // with debug.sf.idle_upshift_frames).
++    static constexpr nsecs_t kIdleUpshiftMaxGap = 50'000'000;     // 50ms
++    static constexpr nsecs_t kIdleUpshiftSameFrame = 4'000'000;   // 4ms
++    const int mIdleUpshiftFrames;
++    std::atomic<bool> mIdleHoldArmed = false;
++    std::atomic<int> mIdleHoldFrames = 0;
++    std::atomic<nsecs_t> mIdleHoldLastFrame = 0;
++    bool mIdleHoldBlocked GUARDED_BY(mPolicyLock) = false;
++
++    bool idleHoldSatisfied(nsecs_t now) const {
++        return mIdleHoldFrames.load(std::memory_order_relaxed) >= mIdleUpshiftFrames &&
++                now - mIdleHoldLastFrame.load(std::memory_order_relaxed) <= kIdleUpshiftMaxGap;
++    }
++
++    void disarmIdleHold() REQUIRES(mPolicyLock) {
++        mIdleHoldArmed.store(false, std::memory_order_relaxed);
++        mIdleHoldBlocked = false;
++    }
++
+     // Timer used to monitor touch events.
+     ftl::Optional<OneShotTimer> mTouchTimer;
+     // Timers used to monitor display power mode.

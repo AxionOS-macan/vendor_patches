@@ -1,0 +1,23 @@
+From 5e10f94a6d63cc53f28d0a0320cf78d125021848 Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Sun, 29 Nov 2026 19:53:56 +0900
+Subject: [PATCH] common: Label ro.surface_flinger.idle_upshift_frames
+
+Vendor build.prop can only set ro.surface_flinger.* properties that have
+a property_contexts entry. Label the SurfaceFlinger idle upshift hold
+property like the other SurfaceFlinger timer properties.
+
+Assisted-by: LLM
+Change-Id: I7766035a37776f32377e002d302c814c614bb3de
+
+diff --git a/common/private/property_contexts b/common/private/property_contexts
+index 62c46d069738a10a2195732660fa49a1071992dd..1c4452e674aa99b2098c131e40f1d3df5a8d9162 100644
+--- a/common/private/property_contexts
++++ b/common/private/property_contexts
+@@ -53,3 +53,6 @@ vendor.usb.uvc.payload_transfer_size   u:object_r:usb_uvc_config_prop:s0
+ 
+ # Axion debug
+ persist.sys.ax_debug_enabled           u:object_r:ax_debug_prop:s0
++
++# SurfaceFlinger idle upshift hold
++ro.surface_flinger.idle_upshift_frames  u:object_r:surfaceflinger_prop:s0 exact int
