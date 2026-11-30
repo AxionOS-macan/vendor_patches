@@ -1,0 +1,62 @@
+From b47afb2dfbf689666d8120f6b1fdcd542bdd8a95 Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Mon, 30 Nov 2026 17:22:10 +0900
+Subject: [PATCH] common: Label ax_refresh_rate service
+
+Let system_server publish the per-app refresh rate service and let
+Settings find it. Without the label servicemanager refuses the add and
+system_server crashes on boot.
+
+Assisted-by: LLM
+
+diff --git a/common/private/service.te b/common/private/service.te
+index 2fd6c79d4dd39194a234cb8f486bdcd1338ee4e3..6980a26a150836ee1c7605705385300617a7a546 100644
+--- a/common/private/service.te
++++ b/common/private/service.te
+@@ -6,6 +6,7 @@ type lineage_livedisplay_service, system_api_service, system_server_service, ser
+ type lineage_profile_service, system_api_service, system_server_service, service_manager_type;
+ type lineage_trust_service, system_api_service, system_server_service, service_manager_type;
+ type ax_sandbox_service, system_api_service, system_server_service, service_manager_type;
++type ax_refresh_rate_service, system_api_service, system_server_service, service_manager_type;
+ type game_space_service, system_api_service, system_server_service, service_manager_type;
+ type freeform_service, system_api_service, system_server_service, service_manager_type;
+ type theme_engine_service, system_api_service, system_server_service, service_manager_type;
+diff --git a/common/private/service_contexts b/common/private/service_contexts
+index fc11d6b2321b485dc44f333943909e91a08ed080..85c9b82064d60cae8772951bc2a5229b5e5ac9d8 100644
+--- a/common/private/service_contexts
++++ b/common/private/service_contexts
+@@ -9,6 +9,9 @@ adbroot_service                           u:object_r:adbroot_service:s0
+ # AxSandbox
+ ax_sandbox                              u:object_r:ax_sandbox_service:s0
+ 
++# AxRefreshRate
++ax_refresh_rate                         u:object_r:ax_refresh_rate_service:s0
++
+ # Game Space
+ game_space                              u:object_r:game_space_service:s0
+ 
+diff --git a/common/private/system_app.te b/common/private/system_app.te
+index 2867475de2a07f752b9d699b9258ff118905c7a9..fd242724c10884f62557169aa893f8e5f64e1d69 100644
+--- a/common/private/system_app.te
++++ b/common/private/system_app.te
+@@ -24,3 +24,6 @@ allow system_app system_userdir_file:dir r_dir_perms;
+ allow system_app system_userdir_file:file r_file_perms;
+ set_prop(system_app, ax_debug_prop)
+ set_prop(system_app, logpersistd_logging_prop)
++
++# Settings: per-app refresh rate
++allow system_app ax_refresh_rate_service:service_manager find;
+diff --git a/common/private/system_server.te b/common/private/system_server.te
+index cc8782f7341b0b16a58ccd19edd14da2c0761b8c..d5bb752e01d6586016742534a77d442fd9104f15 100644
+--- a/common/private/system_server.te
++++ b/common/private/system_server.te
+@@ -25,6 +25,9 @@ set_prop(system_server, xtra_control_prop)
+ # App lock
+ add_service(system_server, ax_sandbox_service);
+ 
++# Per-app refresh rate
++add_service(system_server, ax_refresh_rate_service);
++
+ # Game Space
+ add_service(system_server, game_space_service);
+ 

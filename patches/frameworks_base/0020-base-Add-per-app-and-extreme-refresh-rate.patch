@@ -1,0 +1,916 @@
+From e5d5d66deb94e09fafa7dab2239e9a6a4f4bbca4 Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Mon, 30 Nov 2026 17:22:10 +0900
+Subject: [PATCH] base: Add per-app and extreme refresh rate
+
+Adapted from Evolution-X / Nameless-AOSP RefreshRateManager.
+
+* AxRefreshRateService tracks the top fullscreen app and requests the
+  user's per-app refresh rate, or the highest rate in extreme mode.
+* DisplayModeDirector turns the request into a global vote. It sits
+  below battery saver, thermal, proximity and UDFPS votes, so those
+  limits still win.
+* Changing the config needs WRITE_SECURE_SETTINGS.
+* A missing sepolicy label disables the feature instead of crashing
+  system_server.
+
+Requires the ax_refresh_rate service label in device/lineage/sepolicy.
+
+Assisted-by: LLM
+
+diff --git a/core/java/android/app/SystemServiceRegistry.java b/core/java/android/app/SystemServiceRegistry.java
+index 90fd9ad7ecfbc6a1f79e450e9721183392e58dd2..5eca84f48f14a73edd317b1e698bce37de299f5d 100644
+--- a/core/java/android/app/SystemServiceRegistry.java
++++ b/core/java/android/app/SystemServiceRegistry.java
+@@ -1931,6 +1931,21 @@ public final class SystemServiceRegistry {
+                     }
+                 });
+ 
++        registerService(Context.AX_REFRESH_RATE_SERVICE,
++                com.android.internal.refreshrate.AxRefreshRateManager.class,
++                new CachedServiceFetcher<com.android.internal.refreshrate.AxRefreshRateManager>() {
++                    @Override
++                    public com.android.internal.refreshrate.AxRefreshRateManager createService(
++                            ContextImpl ctx) throws ServiceNotFoundException {
++                        IBinder b = ServiceManager.getServiceOrThrow(
++                                Context.AX_REFRESH_RATE_SERVICE);
++                        return new com.android.internal.refreshrate.AxRefreshRateManager(
++                                ctx.getOuterContext(),
++                                com.android.internal.refreshrate.IAxRefreshRateManager.Stub
++                                        .asInterface(b));
++                    }
++                });
++
+         registerService(Context.INTRUSION_DETECTION_SERVICE, IntrusionDetectionManager.class,
+                 new CachedServiceFetcher<IntrusionDetectionManager>() {
+                     @Override
+diff --git a/core/java/android/content/Context.java b/core/java/android/content/Context.java
+index f794f55f050f083346490fdba72104be4a335b2b..adafc01637ed8bb35289f6c8ba84442bd4c941e9 100644
+--- a/core/java/android/content/Context.java
++++ b/core/java/android/content/Context.java
+@@ -7229,6 +7229,15 @@ public abstract class Context {
+     @FlaggedApi(android.media.tv.flags.Flags.FLAG_MEDIA_QUALITY_FW)
+     public static final String MEDIA_QUALITY_SERVICE = "media_quality";
+ 
++    /**
++     * Use with {@link #getSystemService(String)} to retrieve a
++     * {@link com.android.internal.refreshrate.AxRefreshRateManager} for per-app
++     * refresh rate control.
++     *
++     * @hide
++     */
++    public static final String AX_REFRESH_RATE_SERVICE = "ax_refresh_rate";
++
+     /**
+      * Service to perform operations needed for dynamic instrumentation.
+      * @hide
+diff --git a/core/java/android/provider/Settings.java b/core/java/android/provider/Settings.java
+index 5a52cbaa0a603f50d2b6f744b75a79dc6e1105a4..7d48d369969df5fd002887bb97a5ca552ffc3033 100644
+--- a/core/java/android/provider/Settings.java
++++ b/core/java/android/provider/Settings.java
+@@ -6739,6 +6739,18 @@ public final class Settings {
+          */
+         public static final String SHOW_APP_VOLUME = "show_app_volume";
+ 
++        /**
++         * Per-app refresh rate config, "pkg,rate;pkg,rate;..."
++         * @hide
++         */
++        public static final String REFRESH_RATE_CONFIG_CUSTOM = "refresh_rate_config_custom";
++
++        /**
++         * Force the highest refresh rate in all apps
++         * @hide
++         */
++        public static final String EXTREME_REFRESH_RATE = "extreme_refresh_rate";
++
+         /**
+          * Keys we no longer back up under the current schema, but want to continue to
+          * process when restoring historical backup datasets.
+diff --git a/core/java/com/android/internal/refreshrate/AxRefreshRateManager.java b/core/java/com/android/internal/refreshrate/AxRefreshRateManager.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..67699d51a301962f858c1fbcd52f5e6cd0a1c186
+--- /dev/null
++++ b/core/java/com/android/internal/refreshrate/AxRefreshRateManager.java
+@@ -0,0 +1,104 @@
++/*
++ * Copyright (C) 2023-2024 The Nameless-AOSP Project
++ * Copyright (C) 2026 AxionOS
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.internal.refreshrate;
++
++import android.content.Context;
++import android.os.RemoteException;
++
++/**
++ * Client for the per-app refresh rate service.
++ * Obtain with {@code context.getSystemService(AxRefreshRateManager.class)}.
++ * @hide
++ */
++public final class AxRefreshRateManager {
++
++    private final Context mContext;
++    private final IAxRefreshRateManager mService;
++
++    public AxRefreshRateManager(Context context, IAxRefreshRateManager service) {
++        mContext = context;
++        mService = service;
++    }
++
++    public void requestMemcRefreshRate(int refreshRate) {
++        try {
++            mService.requestMemcRefreshRate(refreshRate);
++        } catch (RemoteException e) {
++            throw e.rethrowFromSystemServer();
++        }
++    }
++
++    public void clearRequestedMemcRefreshRate() {
++        try {
++            mService.clearRequestedMemcRefreshRate();
++        } catch (RemoteException e) {
++            throw e.rethrowFromSystemServer();
++        }
++    }
++
++    /** @return the user preferred refresh rate for the package, -1 if not set. */
++    public int getRefreshRateForPackage(String packageName) {
++        try {
++            return mService.getRefreshRateForPackage(packageName);
++        } catch (RemoteException e) {
++            throw e.rethrowFromSystemServer();
++        }
++    }
++
++    /** Sets the refresh rate for a package; {@code refreshRate <= 0} follows the system. */
++    public void setRefreshRateForPackage(String packageName, int refreshRate) {
++        try {
++            mService.setRefreshRateForPackage(packageName, refreshRate);
++        } catch (RemoteException e) {
++            throw e.rethrowFromSystemServer();
++        }
++    }
++
++    public void unsetRefreshRateForPackage(String packageName) {
++        setRefreshRateForPackage(packageName, -1);
++    }
++
++    public void setExtremeRefreshRateEnabled(boolean enabled) {
++        try {
++            mService.setExtremeRefreshRateEnabled(enabled);
++        } catch (RemoteException e) {
++            throw e.rethrowFromSystemServer();
++        }
++    }
++
++    public int getRequestedRefreshRate() {
++        try {
++            return mService.getRequestedRefreshRate();
++        } catch (RemoteException e) {
++            throw e.rethrowFromSystemServer();
++        }
++    }
++
++    public int getRequestedMemcRefreshRate() {
++        try {
++            return mService.getRequestedMemcRefreshRate();
++        } catch (RemoteException e) {
++            throw e.rethrowFromSystemServer();
++        }
++    }
++
++    public boolean registerRefreshRateListener(IAxRefreshRateListener listener) {
++        try {
++            return mService.registerRefreshRateListener(listener);
++        } catch (RemoteException e) {
++            throw e.rethrowFromSystemServer();
++        }
++    }
++
++    public boolean unregisterRefreshRateListener(IAxRefreshRateListener listener) {
++        try {
++            return mService.unregisterRefreshRateListener(listener);
++        } catch (RemoteException e) {
++            throw e.rethrowFromSystemServer();
++        }
++    }
++}
+diff --git a/core/java/com/android/internal/refreshrate/IAxRefreshRateListener.aidl b/core/java/com/android/internal/refreshrate/IAxRefreshRateListener.aidl
+new file mode 100644
+index 0000000000000000000000000000000000000000..8719df94e13f3b134b2906573b5e45e4530c2fff
+--- /dev/null
++++ b/core/java/com/android/internal/refreshrate/IAxRefreshRateListener.aidl
+@@ -0,0 +1,15 @@
++/*
++ * Copyright (C) 2023-2024 The Nameless-AOSP Project
++ * Copyright (C) 2026 AxionOS
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.internal.refreshrate;
++
++/** @hide */
++oneway interface IAxRefreshRateListener {
++    /* Refresh rate requested for the top fullscreen app, -1 if none */
++    void onRequestedRefreshRate(int refreshRate);
++    /* Refresh rate requested by MEMC, -1 if none */
++    void onRequestedMemcRefreshRate(int refreshRate);
++}
+diff --git a/core/java/com/android/internal/refreshrate/IAxRefreshRateManager.aidl b/core/java/com/android/internal/refreshrate/IAxRefreshRateManager.aidl
+new file mode 100644
+index 0000000000000000000000000000000000000000..2897d888a172a4c37103dae66f92e7a0515c54dc
+--- /dev/null
++++ b/core/java/com/android/internal/refreshrate/IAxRefreshRateManager.aidl
+@@ -0,0 +1,30 @@
++/*
++ * Copyright (C) 2023-2024 The Nameless-AOSP Project
++ * Copyright (C) 2026 AxionOS
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.internal.refreshrate;
++
++import com.android.internal.refreshrate.IAxRefreshRateListener;
++
++/** @hide */
++interface IAxRefreshRateManager {
++    /* Request MEMC required refresh rate in video apps */
++    void requestMemcRefreshRate(int refreshRate);
++    /* Restore refresh rate after exiting MEMC mode */
++    void clearRequestedMemcRefreshRate();
++    /* Get user preferred refresh rate for a package, -1 if not set */
++    int getRefreshRateForPackage(String packageName);
++    /* Set user preferred refresh rate for a package, <= 0 resets it (follow system) */
++    void setRefreshRateForPackage(String packageName, int refreshRate);
++    /* Force the highest refresh rate in every app */
++    void setExtremeRefreshRateEnabled(boolean enabled);
++    /* Get the refresh rate currently requested for the top app, -1 if not set */
++    int getRequestedRefreshRate();
++    /* Get the current MEMC requested refresh rate, -1 if not set */
++    int getRequestedMemcRefreshRate();
++    /* Listen to requested refresh rate changes */
++    boolean registerRefreshRateListener(IAxRefreshRateListener listener);
++    boolean unregisterRefreshRateListener(IAxRefreshRateListener listener);
++}
+diff --git a/core/java/com/android/internal/refreshrate/RefreshRateUtils.java b/core/java/com/android/internal/refreshrate/RefreshRateUtils.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..90b83a2eb368c01166301b733b24faf0972f538a
+--- /dev/null
++++ b/core/java/com/android/internal/refreshrate/RefreshRateUtils.java
+@@ -0,0 +1,50 @@
++/*
++ * Copyright (C) 2023-2024 The Nameless-AOSP Project
++ * Copyright (C) 2026 AxionOS
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.internal.refreshrate;
++
++import android.content.Context;
++import android.hardware.display.DisplayManager;
++import android.view.Display;
++
++import java.util.ArrayList;
++import java.util.List;
++import java.util.TreeSet;
++
++/**
++ * Helpers for the refresh rates supported by the default display.
++ * @hide
++ */
++public final class RefreshRateUtils {
++
++    private RefreshRateUtils() {}
++
++    /**
++     * @return the distinct refresh rates (rounded to whole Hz, ascending) supported at the
++     * current resolution of the default display.
++     */
++    public static List<Integer> getSupportedRefreshRates(Context context) {
++        final TreeSet<Integer> rates = new TreeSet<>();
++        final DisplayManager dm = context.getSystemService(DisplayManager.class);
++        final Display display = dm != null ? dm.getDisplay(Display.DEFAULT_DISPLAY) : null;
++        if (display != null) {
++            final Display.Mode current = display.getMode();
++            for (Display.Mode m : display.getSupportedModes()) {
++                if (m.getPhysicalWidth() == current.getPhysicalWidth()
++                        && m.getPhysicalHeight() == current.getPhysicalHeight()) {
++                    rates.add(Math.round(m.getRefreshRate()));
++                }
++            }
++        }
++        return new ArrayList<>(rates);
++    }
++
++    /** @return the highest supported refresh rate, or -1 if unknown. */
++    public static int getMaxRefreshRate(Context context) {
++        final List<Integer> rates = getSupportedRefreshRates(context);
++        return rates.isEmpty() ? -1 : rates.get(rates.size() - 1);
++    }
++}
+diff --git a/services/core/java/com/android/server/display/mode/DisplayModeDirector.java b/services/core/java/com/android/server/display/mode/DisplayModeDirector.java
+index b14448356585a66a4ae061981a10bdeec9de7a4c..40d5461099d1a035f49a900aded0b8c61517eb3d 100644
+--- a/services/core/java/com/android/server/display/mode/DisplayModeDirector.java
++++ b/services/core/java/com/android/server/display/mode/DisplayModeDirector.java
+@@ -75,6 +75,8 @@ import com.android.internal.annotations.GuardedBy;
+ import com.android.internal.annotations.VisibleForTesting;
+ import com.android.internal.display.BrightnessSynchronizer;
+ import com.android.internal.os.BackgroundThread;
++import com.android.internal.refreshrate.AxRefreshRateManager;
++import com.android.internal.refreshrate.IAxRefreshRateListener;
+ import com.android.server.LocalServices;
+ import com.android.server.display.DisplayDeviceConfig;
+ import com.android.server.display.config.IdleScreenRefreshRateTimeoutLuxThresholdPoint;
+@@ -140,6 +142,7 @@ public class DisplayModeDirector {
+     private final ModeChangeObserver mModeChangeObserver;
+ 
+     private final SystemRequestObserver mSystemRequestObserver;
++    private final AxRefreshRateObserver mAxRefreshRateObserver;
+     private final DeviceConfigParameterProvider mConfigParameterProvider;
+     private final DeviceConfigDisplaySettings mDeviceConfigDisplaySettings;
+ 
+@@ -229,6 +232,7 @@ public class DisplayModeDirector {
+         mHbmObserver = new HbmObserver(injector, mVotesStorage, BackgroundThread.getHandler(),
+                 mDeviceConfigDisplaySettings);
+         mSystemRequestObserver = mInjector.getSystemRequestObserver(mVotesStorage);
++        mAxRefreshRateObserver = new AxRefreshRateObserver(mVotesStorage);
+         mAlwaysRespectAppRequest = false;
+         mSupportsFrameRateOverride = injector.supportsFrameRateOverride();
+     }
+@@ -267,6 +271,7 @@ public class DisplayModeDirector {
+         // UDFPS observer registers a listener with SystemUI which might not be ready until the
+         // system is fully booted.
+         mUdfpsObserver.observe();
++        mAxRefreshRateObserver.observe(mContext);
+     }
+ 
+     /**
+@@ -3008,6 +3013,42 @@ public class DisplayModeDirector {
+         }
+     }
+ 
++    /** Turns AxRefreshRateService requests (per-app / extreme / MEMC) into global votes. */
++    private static final class AxRefreshRateObserver extends IAxRefreshRateListener.Stub {
++        private final VotesStorage mVotesStorage;
++
++        AxRefreshRateObserver(VotesStorage votesStorage) {
++            mVotesStorage = votesStorage;
++        }
++
++        void observe(Context context) {
++            final AxRefreshRateManager manager =
++                    context.getSystemService(AxRefreshRateManager.class);
++            if (manager == null) {
++                Slog.e(TAG, "AxRefreshRateManager is not available");
++                return;
++            }
++            manager.registerRefreshRateListener(this);
++        }
++
++        private static Vote voteFor(int refreshRate) {
++            return refreshRate > 0
++                    ? Vote.forRenderFrameRates((float) refreshRate, (float) refreshRate)
++                    : null;
++        }
++
++        @Override
++        public void onRequestedRefreshRate(int refreshRate) {
++            mVotesStorage.updateGlobalVote(Vote.PRIORITY_USER_PREFERRED_APP_RATE,
++                    voteFor(refreshRate));
++        }
++
++        @Override
++        public void onRequestedMemcRefreshRate(int refreshRate) {
++            mVotesStorage.updateGlobalVote(Vote.PRIORITY_MEMC, voteFor(refreshRate));
++        }
++    }
++
+     private class DeviceConfigDisplaySettings implements DeviceConfig.OnPropertiesChangedListener {
+         public void startListening() {
+             mConfigParameterProvider.addOnPropertiesChangedListener(
+diff --git a/services/core/java/com/android/server/display/mode/Vote.java b/services/core/java/com/android/server/display/mode/Vote.java
+index 428ccedf87600e0ef29223a199984f251ae7d77c..c8e9ce099bf8102bcc2fdd27e0b79da4a423dd78 100644
+--- a/services/core/java/com/android/server/display/mode/Vote.java
++++ b/services/core/java/com/android/server/display/mode/Vote.java
+@@ -124,32 +124,39 @@ interface Vote {
+     // For internal application to limit display modes to specific ids
+     int PRIORITY_SYSTEM_REQUESTED_MODES = 17;
+ 
++    // User preferred refresh rate for the top fullscreen app (per-app / extreme refresh rate).
++    // Kept below battery saver, thermal, proximity and UDFPS votes so those still win.
++    int PRIORITY_USER_PREFERRED_APP_RATE = 18;
++
++    // Refresh rate requested by video apps in MEMC mode.
++    int PRIORITY_MEMC = 19;
++
+     // PRIORITY_LOW_POWER_MODE_MODES limits display modes to specific refreshRate-vsync pairs if
+     // Settings.Global.LOW_POWER_MODE is on.
+     // Lower priority that PRIORITY_LOW_POWER_MODE_RENDER_RATE and if discarded (due to other
+     // higher priority votes), render rate limit can still apply
+-    int PRIORITY_LOW_POWER_MODE_MODES = 18;
++    int PRIORITY_LOW_POWER_MODE_MODES = 20;
+ 
+     // PRIORITY_LOW_POWER_MODE_RENDER_RATE force the render frame rate to [0, 60HZ] if
+     // Settings.Global.LOW_POWER_MODE is on.
+-    int PRIORITY_LOW_POWER_MODE_RENDER_RATE = 19;
++    int PRIORITY_LOW_POWER_MODE_RENDER_RATE = 21;
+ 
+     // PRIORITY_FLICKER_REFRESH_RATE_SWITCH votes for disabling refresh rate switching. If the
+     // higher priority voters' result is a range, it will fix the rate to a single choice.
+     // It's used to avoid refresh rate switches in certain conditions which may result in the
+     // user seeing the display flickering when the switches occur.
+-    int PRIORITY_FLICKER_REFRESH_RATE_SWITCH = 20;
++    int PRIORITY_FLICKER_REFRESH_RATE_SWITCH = 22;
+ 
+     // Force display to [0, 60HZ] if skin temperature is at or above CRITICAL.
+-    int PRIORITY_SKIN_TEMPERATURE = 21;
++    int PRIORITY_SKIN_TEMPERATURE = 23;
+ 
+     // The proximity sensor needs the refresh rate to be locked in order to function, so this is
+     // set to a high priority.
+-    int PRIORITY_PROXIMITY = 22;
++    int PRIORITY_PROXIMITY = 24;
+ 
+     // The Under-Display Fingerprint Sensor (UDFPS) needs the refresh rate to be locked in order
+     // to function, so this needs to be the highest priority of all votes.
+-    int PRIORITY_UDFPS = 23;
++    int PRIORITY_UDFPS = 25;
+ 
+     @IntDef(prefix = { "PRIORITY_" }, value = {
+             PRIORITY_DEFAULT_RENDER_FRAME_RATE,
+@@ -170,6 +177,8 @@ interface Vote {
+             PRIORITY_LAYOUT_LIMITED_REFRESH_RATE,
+             PRIORITY_LAYOUT_LIMITED_FRAME_RATE,
+             PRIORITY_SYSTEM_REQUESTED_MODES,
++            PRIORITY_USER_PREFERRED_APP_RATE,
++            PRIORITY_MEMC,
+             PRIORITY_LOW_POWER_MODE_MODES,
+             PRIORITY_LOW_POWER_MODE_RENDER_RATE,
+             PRIORITY_FLICKER_REFRESH_RATE_SWITCH,
+@@ -306,6 +315,10 @@ interface Vote {
+                 return "PRIORITY_LAYOUT_LIMITED_FRAME_RATE";
+             case PRIORITY_SYSTEM_REQUESTED_MODES:
+                 return "PRIORITY_SYSTEM_REQUESTED_MODES";
++            case PRIORITY_USER_PREFERRED_APP_RATE:
++                return "PRIORITY_USER_PREFERRED_APP_RATE";
++            case PRIORITY_MEMC:
++                return "PRIORITY_MEMC";
+             default:
+                 return Integer.toString(priority);
+         }
+diff --git a/services/core/java/com/android/server/refreshrate/AxRefreshRateService.java b/services/core/java/com/android/server/refreshrate/AxRefreshRateService.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..1a01ab947bb445ee5e48baa22c3d75e92cee3b71
+--- /dev/null
++++ b/services/core/java/com/android/server/refreshrate/AxRefreshRateService.java
+@@ -0,0 +1,425 @@
++/*
++ * Copyright (C) 2022-2024 The Nameless-AOSP Project
++ * Copyright (C) 2026 AxionOS
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.server.refreshrate;
++
++import static android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM;
++import static android.os.Process.THREAD_PRIORITY_DEFAULT;
++import static android.provider.Settings.System.EXTREME_REFRESH_RATE;
++import static android.provider.Settings.System.REFRESH_RATE_CONFIG_CUSTOM;
++
++import android.Manifest;
++import android.app.ActivityManager;
++import android.app.ActivityTaskManager;
++import android.app.KeyguardManager;
++import android.app.TaskStackListener;
++import android.content.BroadcastReceiver;
++import android.content.ComponentName;
++import android.content.Context;
++import android.content.Intent;
++import android.content.IntentFilter;
++import android.os.Binder;
++import android.os.Handler;
++import android.os.PowerManager;
++import android.os.RemoteCallbackList;
++import android.os.RemoteException;
++import android.os.UserHandle;
++import android.provider.Settings;
++import android.text.TextUtils;
++import android.util.ArrayMap;
++import android.util.Slog;
++
++import com.android.internal.refreshrate.IAxRefreshRateListener;
++import com.android.internal.refreshrate.IAxRefreshRateManager;
++import com.android.internal.refreshrate.RefreshRateUtils;
++import com.android.server.ServiceThread;
++import com.android.server.SystemService;
++
++import java.io.FileDescriptor;
++import java.io.PrintWriter;
++import java.util.List;
++
++/**
++ * Per-app refresh rate, extreme refresh rate and MEMC refresh rate requests.
++ *
++ * The requested rates are pushed to DisplayModeDirector through
++ * {@link IAxRefreshRateListener}, which turns them into votes.
++ */
++public final class AxRefreshRateService extends SystemService {
++
++    private static final String TAG = "AxRefreshRateService";
++
++    private final Object mLock = new Object();
++    private final RemoteCallbackList<IAxRefreshRateListener> mListeners =
++            new RemoteCallbackList<>();
++
++    private Handler mHandler;
++    private boolean mPublished = false;
++
++    // Guarded by mLock
++    private final ArrayMap<String, Integer> mAppConfig = new ArrayMap<>();
++    private List<Integer> mSupportedRates = List.of();
++    private int mCurrentUserId = UserHandle.USER_SYSTEM;
++    private boolean mExtremeMode = false;
++    private boolean mBootCompleted = false;
++    private String mTopPackage = "";
++    private int mRequestedRefreshRate = -1;
++    private int mRequestedMemcRefreshRate = -1;
++
++    private PowerManager mPowerManager;
++    private KeyguardManager mKeyguardManager;
++
++    public AxRefreshRateService(Context context) {
++        super(context);
++    }
++
++    @Override
++    public void onStart() {
++        final ServiceThread thread = new ServiceThread(TAG, THREAD_PRIORITY_DEFAULT, false);
++        thread.start();
++        mHandler = new Handler(thread.getLooper());
++        try {
++            publishBinderService(Context.AX_REFRESH_RATE_SERVICE, new BinderService());
++            mPublished = true;
++        } catch (SecurityException e) {
++            // Missing sepolicy label must not take down system_server.
++            Slog.e(TAG, "Failed to publish " + Context.AX_REFRESH_RATE_SERVICE
++                    + ", per-app refresh rate disabled", e);
++        }
++    }
++
++    @Override
++    public void onBootPhase(int phase) {
++        if (phase != PHASE_BOOT_COMPLETED || !mPublished) {
++            return;
++        }
++        mPowerManager = getContext().getSystemService(PowerManager.class);
++        mKeyguardManager = getContext().getSystemService(KeyguardManager.class);
++        mHandler.post(() -> {
++            synchronized (mLock) {
++                mSupportedRates = RefreshRateUtils.getSupportedRefreshRates(getContext());
++                mCurrentUserId = ActivityManager.getCurrentUser();
++                loadSettingsLocked();
++                mBootCompleted = true;
++            }
++            checkTopTask();
++        });
++        try {
++            ActivityTaskManager.getService().registerTaskStackListener(mTaskStackListener);
++        } catch (RemoteException e) {
++            Slog.e(TAG, "Failed to register task stack listener", e);
++        }
++        final IntentFilter screenFilter = new IntentFilter();
++        screenFilter.addAction(Intent.ACTION_SCREEN_OFF);
++        screenFilter.addAction(Intent.ACTION_SCREEN_ON);
++        screenFilter.addAction(Intent.ACTION_USER_PRESENT);
++        getContext().registerReceiverForAllUsers(mScreenReceiver, screenFilter, null, mHandler);
++
++        final IntentFilter pkgFilter = new IntentFilter(Intent.ACTION_PACKAGE_REMOVED);
++        pkgFilter.addDataScheme("package");
++        getContext().registerReceiverForAllUsers(mPackageReceiver, pkgFilter, null, mHandler);
++    }
++
++    @Override
++    public void onUserSwitching(TargetUser from, TargetUser to) {
++        final int userId = to.getUserIdentifier();
++        mHandler.post(() -> {
++            synchronized (mLock) {
++                mCurrentUserId = userId;
++                if (mBootCompleted) {
++                    loadSettingsLocked();
++                }
++                updateLocked();
++            }
++        });
++    }
++
++    private final TaskStackListener mTaskStackListener = new TaskStackListener() {
++        @Override
++        public void onTaskStackChanged() {
++            mHandler.post(AxRefreshRateService.this::checkTopTask);
++        }
++
++        @Override
++        public void onTaskFocusChanged(int taskId, boolean focused) {
++            if (focused) {
++                mHandler.post(AxRefreshRateService.this::checkTopTask);
++            }
++        }
++    };
++
++    private final BroadcastReceiver mScreenReceiver = new BroadcastReceiver() {
++        @Override
++        public void onReceive(Context context, Intent intent) {
++            synchronized (mLock) {
++                updateLocked();
++            }
++        }
++    };
++
++    private final BroadcastReceiver mPackageReceiver = new BroadcastReceiver() {
++        @Override
++        public void onReceive(Context context, Intent intent) {
++            if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
++                    || intent.getData() == null) {
++                return;
++            }
++            final int userId = getSendingUserId();
++            final String pkg = intent.getData().getSchemeSpecificPart();
++            synchronized (mLock) {
++                if (userId == mCurrentUserId && mAppConfig.remove(pkg) != null) {
++                    saveSettingsLocked();
++                    updateLocked();
++                }
++            }
++        }
++    };
++
++    /** Runs on mHandler. */
++    private void checkTopTask() {
++        final ActivityTaskManager.RootTaskInfo info;
++        try {
++            info = ActivityTaskManager.getService().getFocusedRootTaskInfo();
++        } catch (RemoteException e) {
++            return;
++        }
++        if (info == null || info.getWindowingMode() == WINDOWING_MODE_FREEFORM) {
++            return;
++        }
++        final ComponentName top = info.topActivity;
++        if (top == null) {
++            return;
++        }
++        synchronized (mLock) {
++            if (!top.getPackageName().equals(mTopPackage)) {
++                mTopPackage = top.getPackageName();
++                updateLocked();
++            }
++        }
++    }
++
++    private int getMaxRefreshRateLocked() {
++        return mSupportedRates.isEmpty() ? -1 : mSupportedRates.get(mSupportedRates.size() - 1);
++    }
++
++    private void updateLocked() {
++        if (!mBootCompleted) {
++            return;
++        }
++        final boolean interactive = mPowerManager == null || mPowerManager.isInteractive();
++        final boolean locked = mKeyguardManager != null && mKeyguardManager.isKeyguardLocked();
++        final int rate;
++        if (!interactive) {
++            rate = -1;
++        } else if (mExtremeMode) {
++            rate = getMaxRefreshRateLocked();
++        } else if (locked) {
++            rate = -1;
++        } else {
++            rate = mAppConfig.getOrDefault(mTopPackage, -1);
++        }
++        if (rate != mRequestedRefreshRate) {
++            mRequestedRefreshRate = rate;
++            Slog.d(TAG, "Requested refresh rate " + rate + " (top=" + mTopPackage
++                    + ", extreme=" + mExtremeMode + ")");
++            mHandler.post(() -> notifyListeners(false));
++        }
++    }
++
++    private void notifyListeners(boolean memc) {
++        final int rate;
++        synchronized (mLock) {
++            rate = memc ? mRequestedMemcRefreshRate : mRequestedRefreshRate;
++        }
++        final int n = mListeners.beginBroadcast();
++        try {
++            for (int i = 0; i < n; i++) {
++                try {
++                    if (memc) {
++                        mListeners.getBroadcastItem(i).onRequestedMemcRefreshRate(rate);
++                    } else {
++                        mListeners.getBroadcastItem(i).onRequestedRefreshRate(rate);
++                    }
++                } catch (RemoteException e) {
++                    // Dead listeners are dropped by RemoteCallbackList
++                }
++            }
++        } finally {
++            mListeners.finishBroadcast();
++        }
++    }
++
++    private void loadSettingsLocked() {
++        mAppConfig.clear();
++        final String config = Settings.System.getStringForUser(
++                getContext().getContentResolver(), REFRESH_RATE_CONFIG_CUSTOM, mCurrentUserId);
++        if (!TextUtils.isEmpty(config)) {
++            for (String entry : config.split(";")) {
++                final String[] parts = entry.split(",");
++                if (parts.length != 2 || TextUtils.isEmpty(parts[0])) {
++                    continue;
++                }
++                try {
++                    final int rate = Integer.parseInt(parts[1]);
++                    if (mSupportedRates.contains(rate)) {
++                        mAppConfig.put(parts[0], rate);
++                    }
++                } catch (NumberFormatException ignored) {
++                }
++            }
++        }
++        mExtremeMode = Settings.System.getIntForUser(getContext().getContentResolver(),
++                EXTREME_REFRESH_RATE, 0, mCurrentUserId) != 0;
++    }
++
++    private void saveSettingsLocked() {
++        final StringBuilder sb = new StringBuilder();
++        for (int i = 0; i < mAppConfig.size(); i++) {
++            sb.append(mAppConfig.keyAt(i)).append(',').append(mAppConfig.valueAt(i)).append(';');
++        }
++        Settings.System.putStringForUser(getContext().getContentResolver(),
++                REFRESH_RATE_CONFIG_CUSTOM, sb.toString(), mCurrentUserId);
++    }
++
++    private final class BinderService extends IAxRefreshRateManager.Stub {
++
++        private void enforceWritePermission() {
++            getContext().enforceCallingOrSelfPermission(
++                    Manifest.permission.WRITE_SECURE_SETTINGS, TAG);
++        }
++
++        @Override
++        public void requestMemcRefreshRate(int refreshRate) {
++            enforceWritePermission();
++            synchronized (mLock) {
++                final int rate = mSupportedRates.contains(refreshRate) ? refreshRate : -1;
++                if (mRequestedMemcRefreshRate != rate) {
++                    mRequestedMemcRefreshRate = rate;
++                    mHandler.post(() -> notifyListeners(true));
++                }
++            }
++        }
++
++        @Override
++        public void clearRequestedMemcRefreshRate() {
++            requestMemcRefreshRate(-1);
++        }
++
++        @Override
++        public int getRefreshRateForPackage(String packageName) {
++            synchronized (mLock) {
++                return mAppConfig.getOrDefault(packageName, -1);
++            }
++        }
++
++        @Override
++        public void setRefreshRateForPackage(String packageName, int refreshRate) {
++            enforceWritePermission();
++            if (TextUtils.isEmpty(packageName)) {
++                return;
++            }
++            final long token = Binder.clearCallingIdentity();
++            try {
++                synchronized (mLock) {
++                    final boolean changed;
++                    if (refreshRate > 0) {
++                        if (!mSupportedRates.contains(refreshRate)) {
++                            Slog.w(TAG, "Unsupported refresh rate " + refreshRate);
++                            return;
++                        }
++                        final Integer old = mAppConfig.put(packageName, refreshRate);
++                        changed = old == null || old != refreshRate;
++                    } else {
++                        changed = mAppConfig.remove(packageName) != null;
++                    }
++                    if (changed) {
++                        saveSettingsLocked();
++                        updateLocked();
++                    }
++                }
++            } finally {
++                Binder.restoreCallingIdentity(token);
++            }
++        }
++
++        @Override
++        public void setExtremeRefreshRateEnabled(boolean enabled) {
++            enforceWritePermission();
++            final long token = Binder.clearCallingIdentity();
++            try {
++                synchronized (mLock) {
++                    if (mExtremeMode == enabled) {
++                        return;
++                    }
++                    mExtremeMode = enabled;
++                    Settings.System.putIntForUser(getContext().getContentResolver(),
++                            EXTREME_REFRESH_RATE, enabled ? 1 : 0, mCurrentUserId);
++                    updateLocked();
++                }
++            } finally {
++                Binder.restoreCallingIdentity(token);
++            }
++        }
++
++        @Override
++        public int getRequestedRefreshRate() {
++            synchronized (mLock) {
++                return mRequestedRefreshRate;
++            }
++        }
++
++        @Override
++        public int getRequestedMemcRefreshRate() {
++            synchronized (mLock) {
++                return mRequestedMemcRefreshRate;
++            }
++        }
++
++        @Override
++        public boolean registerRefreshRateListener(IAxRefreshRateListener listener) {
++            enforceWritePermission();
++            if (listener == null || !mListeners.register(listener)) {
++                return false;
++            }
++            mHandler.post(() -> {
++                final int rate, memcRate;
++                synchronized (mLock) {
++                    rate = mRequestedRefreshRate;
++                    memcRate = mRequestedMemcRefreshRate;
++                }
++                try {
++                    listener.onRequestedRefreshRate(rate);
++                    listener.onRequestedMemcRefreshRate(memcRate);
++                } catch (RemoteException ignored) {
++                }
++            });
++            return true;
++        }
++
++        @Override
++        public boolean unregisterRefreshRateListener(IAxRefreshRateListener listener) {
++            return listener != null && mListeners.unregister(listener);
++        }
++
++        @Override
++        protected void dump(FileDescriptor fd, PrintWriter pw, String[] args) {
++            if (getContext().checkCallingOrSelfPermission(Manifest.permission.DUMP)
++                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
++                return;
++            }
++            synchronized (mLock) {
++                pw.println("AxRefreshRateService:");
++                pw.println("  supportedRates=" + mSupportedRates);
++                pw.println("  currentUser=" + mCurrentUserId);
++                pw.println("  extremeMode=" + mExtremeMode);
++                pw.println("  topPackage=" + mTopPackage);
++                pw.println("  requestedRefreshRate=" + mRequestedRefreshRate);
++                pw.println("  requestedMemcRefreshRate=" + mRequestedMemcRefreshRate);
++                pw.println("  appConfig=" + mAppConfig);
++            }
++        }
++    }
++}
+diff --git a/services/java/com/android/server/SystemServer.java b/services/java/com/android/server/SystemServer.java
+index 7d6fad4938f11bccfd60fc9d24334be7de3d4f56..61c34a7f6aad86656e1bc0cd347a1ea688ae1661 100644
+--- a/services/java/com/android/server/SystemServer.java
++++ b/services/java/com/android/server/SystemServer.java
+@@ -323,6 +323,7 @@ import com.android.server.wm.ActivityTaskManagerService;
+ import com.android.server.wm.AxSandboxService;
+ import com.android.server.axdualapps.AxDualAppsService;
+ import com.android.server.wm.GameSpaceService;
++import com.android.server.refreshrate.AxRefreshRateService;
+ import com.android.server.wm.FreeformOverlayManagerService;
+ import com.android.server.wm.WindowManagerGlobalLock;
+ import com.android.server.wm.WindowManagerService;
+@@ -1793,6 +1794,10 @@ public final class SystemServer implements Dumpable {
+             mSystemServiceManager.startService(GameSpaceService.class);
+             t.traceEnd();
+ 
++            t.traceBegin("StartAxRefreshRateService");
++            mSystemServiceManager.startService(AxRefreshRateService.class);
++            t.traceEnd();
++
+             // Start receiving calls from SensorManager services. Start in a separate thread
+             // because it need to connect to SensorManager. This has to start
+             // after PHASE_WAIT_FOR_SENSOR_SERVICE is done.
