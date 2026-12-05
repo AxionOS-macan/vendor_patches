@@ -1,0 +1,368 @@
+From f0219c856881b92309951805aa53725517d26730 Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Thu, 3 Dec 2026 21:16:10 +0900
+Subject: [PATCH] base: Route prebaked vibrations through the RichTap extension
+
+When config_usesRichtapVibration is set, play the standard prebaked
+effects (click, double click, tick, thud, pop, heavy click and texture
+tick) as RichTap HE1 patterns through the IRichtapVibrator extension of
+IVibrator/default. The effect strength selects the pattern amplitude:
+150, 200 or 250 for light, medium or strong.
+
+The extension calls are oneway, so step completion is scheduled from a
+conservative duration estimate, as for HALs without perform callbacks.
+If the extension is missing, has another descriptor, dies or fails, the
+effect falls back to the standard HAL. Both VibratorController and
+VintfHalVibrator are covered.
+
+Adapted from EvolutionX commit e2f6cab37b429b1db24f09c2501f4117227cd5a3.
+
+Assisted-by: LLM
+---
+ .../android/os/RichTapVibrationEffect.java    | 97 +++++++++++++++++++
+ core/res/res/values/config.xml                |  3 +
+ core/res/res/values/symbols.xml               |  1 +
+ services/core/Android.bp                      |  1 +
+ .../vibrator/RichTapVibratorService.java      | 80 +++++++++++++++
+ .../server/vibrator/VibratorController.java   | 22 ++++-
+ .../server/vibrator/VintfHalVibrator.java     | 13 ++-
+ 7 files changed, 214 insertions(+), 3 deletions(-)
+ create mode 100644 core/java/android/os/RichTapVibrationEffect.java
+ create mode 100644 services/core/java/com/android/server/vibrator/RichTapVibratorService.java
+
+diff --git a/core/java/android/os/RichTapVibrationEffect.java b/core/java/android/os/RichTapVibrationEffect.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..7e4c774408c570c46446c87339628f52e9827a86
+--- /dev/null
++++ b/core/java/android/os/RichTapVibrationEffect.java
+@@ -0,0 +1,97 @@
++/*
++ * Copyright (C) 2024-2025 Paranoid Android
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++package android.os;
++
++import android.annotation.Nullable;
++import android.content.res.Resources;
++import android.util.Slog;
++
++import com.android.internal.R;
++
++/**
++ * RichTap vibration effect implementation.
++ * @hide
++ */
++public final class RichTapVibrationEffect {
++    private static final String TAG = RichTapVibrationEffect.class.getSimpleName();
++
++    // Prevent instantiation
++    private RichTapVibrationEffect() {}
++
++    /**
++     * Checks if RichTap vibration is supported on this device.
++     */
++    public static boolean isSupported() {
++        return Resources.getSystem().getBoolean(R.bool.config_usesRichtapVibration);
++    }
++
++    /**
++     * Gets the inner effect pattern for a given vibration effect ID.
++     * @param id The vibration effect ID
++     * @return Array containing the effect pattern, or null if invalid
++     */
++    @Nullable
++    public static int[] getInnerEffect(int id) {
++        switch (id) {
++            case VibrationEffect.EFFECT_CLICK:
++                return new int[]{1, 4097, 0, 100, 65, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
++            case VibrationEffect.EFFECT_DOUBLE_CLICK:
++                return new int[]{1, 4097, 0, 100, 80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4097, 70, 100, 80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
++            case VibrationEffect.EFFECT_TICK:
++                return new int[]{1, 4097, 0, 100, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
++            case VibrationEffect.EFFECT_THUD:
++                return new int[]{1, 4097, 0, 100, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
++            case VibrationEffect.EFFECT_POP:
++                return new int[]{1, 4097, 0, 100, 65, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
++            case VibrationEffect.EFFECT_HEAVY_CLICK:
++                return new int[]{1, 4097, 0, 100, 57, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
++            case VibrationEffect.EFFECT_TEXTURE_TICK:
++                return new int[]{1, 4097, 0, 50, 33, 29, 0, 0, 0, 12, 59, 0, 22, 75, -21, 29, 0, 0, 4097, 30, 100, 30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
++            default:
++                Slog.w(TAG, "Invalid effect id: " + id);
++                return null;
++        }
++    }
++
++    /** Returns a conservative HE1 playback estimate, including the last transient. */
++    public static int getInnerEffectDuration(int[] pattern) {
++        int duration = 0;
++        for (int base = 1; base + 16 < pattern.length; base += 17) {
++            int eventDuration = pattern[base] == 0x1000 ? pattern[base + 4] : 30;
++            duration = Math.max(duration, pattern[base + 1] + eventDuration);
++        }
++        return duration;
++    }
++
++    /**
++     * Gets the inner effect strength value for a given strength level.
++     * @param strength The desired effect strength
++     * @return Strength value, or 0 if invalid
++     */
++    public static int getInnerEffectStrength(int strength) {
++        switch (strength) {
++            case VibrationEffect.EFFECT_STRENGTH_LIGHT:
++                return 150;
++            case VibrationEffect.EFFECT_STRENGTH_MEDIUM:
++                return 200;
++            case VibrationEffect.EFFECT_STRENGTH_STRONG:
++                return 250;
++            default:
++                Slog.e(TAG, "Invalid effect strength: " + strength);
++                return 0;
++        }
++    }
++}
+diff --git a/core/res/res/values/config.xml b/core/res/res/values/config.xml
+index 5f42e435675efa361e22d95a49fe5ab5027817bf..a40cca550666420256f27b3ddcd80e0b6ec96db5 100644
+--- a/core/res/res/values/config.xml
++++ b/core/res/res/values/config.xml
+@@ -1382,6 +1382,9 @@
+          Settings.System.ALARM_VIBRATION_INTENSITY more details on the constant values and
+          meanings. -->
+     <integer name="config_defaultAlarmVibrationIntensity">2</integer>
++    <!-- Route standard prebaked effects through a compatible RichTap HAL extension. -->
++    <bool name="config_usesRichtapVibration">false</bool>
++
+     <!-- The default intensity level for haptic feedback. See
+          Settings.System.HAPTIC_FEEDBACK_INTENSITY more details on the constant values and
+          meanings. -->
+diff --git a/core/res/res/values/symbols.xml b/core/res/res/values/symbols.xml
+index a7272ec70ce1fcf9d912745f8debf1042515ddc7..a89f9561540e47e7e5c4d550df9bdd71122e3f59 100644
+--- a/core/res/res/values/symbols.xml
++++ b/core/res/res/values/symbols.xml
+@@ -4471,6 +4471,7 @@
+   <java-symbol type="drawable" name="ic_permission" />
+ 
+   <java-symbol type="integer" name="config_defaultAlarmVibrationIntensity" />
++  <java-symbol type="bool" name="config_usesRichtapVibration" />
+   <java-symbol type="integer" name="config_defaultHapticFeedbackIntensity" />
+   <java-symbol type="integer" name="config_defaultMediaVibrationIntensity" />
+   <java-symbol type="integer" name="config_defaultNotificationVibrationIntensity" />
+diff --git a/services/core/Android.bp b/services/core/Android.bp
+index ff2043a8febb317b3625fb2da9764c6c12d616e8..5ffbef3758548e6c6587b5bff8d1350c12e51781 100644
+--- a/services/core/Android.bp
++++ b/services/core/Android.bp
+@@ -258,6 +258,7 @@ java_library_static {
+         "clipboard_flags_lib",
+         "aconfig_adbdauth_flags_java_lib",
+         "AvfBuildFlags",
++        "//hardware/oplus:vendor.aac.hardware.richtap.vibrator-V2-java",
+         "vendor.aospa.biometrics.face",
+     ],
+     javac_shard_size: 50,
+diff --git a/services/core/java/com/android/server/vibrator/RichTapVibratorService.java b/services/core/java/com/android/server/vibrator/RichTapVibratorService.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..c45a771b79cb1636d5b666cd23526c3f686caf3e
+--- /dev/null
++++ b/services/core/java/com/android/server/vibrator/RichTapVibratorService.java
+@@ -0,0 +1,80 @@
++/*
++ * Copyright (C) 2024-2025 Paranoid Android
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.server.vibrator;
++
++import android.annotation.Nullable;
++import android.hardware.vibrator.IVibrator;
++import android.os.Binder;
++import android.os.IBinder;
++import android.os.RemoteException;
++import android.os.RichTapVibrationEffect;
++import android.os.ServiceManager;
++import android.util.Slog;
++
++import vendor.aac.hardware.richtap.vibrator.IRichtapCallback;
++import vendor.aac.hardware.richtap.vibrator.IRichtapVibrator;
++
++/** Routes standard prebaked effects through a RichTap extension when available. */
++final class RichTapVibratorService {
++    private static final String TAG = "RichTapVibratorService";
++    private volatile IRichtapVibrator mService;
++
++    // This callback acknowledges submission. Framework completion is scheduled separately.
++    private final IRichtapCallback mCallback = new IRichtapCallback.Stub() {
++        @Override
++        public void onCallback(int status) {
++            if (status != 1) Slog.w(TAG, "HAL rejected RichTap command: " + status);
++        }
++
++        @Override
++        public int getInterfaceVersion() { return 2; }
++
++        @Override
++        public String getInterfaceHash() { return IRichtapCallback.HASH; }
++    };
++
++    @Nullable
++    private synchronized IRichtapVibrator getService() {
++        if (mService != null) return mService;
++        IBinder binder = ServiceManager.getService(IVibrator.DESCRIPTOR + "/default");
++        if (binder == null) return null;
++        try {
++            IBinder extension = binder.getExtension();
++            if (extension == null) return null;
++            IRichtapVibrator service = IRichtapVibrator.Stub.asInterface(
++                    Binder.allowBlocking(extension));
++            // A stock Oplus extension uses a different descriptor. Fail back to IVibrator.
++            if (!IRichtapVibrator.DESCRIPTOR.equals(extension.getInterfaceDescriptor())) return null;
++            extension.linkToDeath(() -> {
++                synchronized (RichTapVibratorService.this) {
++                    if (mService == service) mService = null;
++                }
++            }, 0);
++            mService = service;
++            return service;
++        } catch (RemoteException e) {
++            Slog.w(TAG, "Unable to obtain RichTap extension", e);
++            return null;
++        }
++    }
++
++    /** Returns the playback estimate, or zero so the caller can use the standard HAL. */
++    int tryPlayPrebaked(int effectId, int strength) {
++        int[] pattern = RichTapVibrationEffect.getInnerEffect(effectId);
++        int amplitude = RichTapVibrationEffect.getInnerEffectStrength(strength);
++        if (pattern == null || amplitude == 0) return 0;
++        IRichtapVibrator service = getService();
++        if (service == null) return 0;
++        try {
++            service.setAmplitude(255, mCallback);
++            service.performHe(1, 0, amplitude, 0, pattern, mCallback);
++            return RichTapVibrationEffect.getInnerEffectDuration(pattern);
++        } catch (RemoteException e) {
++            mService = null;
++            Slog.w(TAG, "RichTap playback failed; using standard HAL", e);
++            return 0;
++        }
++    }
++}
+diff --git a/services/core/java/com/android/server/vibrator/VibratorController.java b/services/core/java/com/android/server/vibrator/VibratorController.java
+index 4869cf08bb6fe51cab92d78a8b98c0c6b2174bc1..1458fe5dbd1ce3e27a6b1d208fb4ffa3880edd9b 100644
+--- a/services/core/java/com/android/server/vibrator/VibratorController.java
++++ b/services/core/java/com/android/server/vibrator/VibratorController.java
+@@ -23,9 +23,12 @@ import android.annotation.Nullable;
+ import android.hardware.vibrator.IVibrator;
+ import android.os.Binder;
+ import android.os.IVibratorStateListener;
++import android.os.Handler;
++import android.os.Looper;
+ import android.os.Parcel;
+ import android.os.RemoteCallbackList;
+ import android.os.RemoteException;
++import android.os.RichTapVibrationEffect;
+ import android.os.Trace;
+ import android.os.VibrationEffect;
+ import android.os.VibratorInfo;
+@@ -50,6 +53,9 @@ final class VibratorController implements HalVibrator {
+ 
+     @GuardedBy("mLock")
+     private final NativeWrapper mNativeWrapper;
++    @Nullable private RichTapVibratorService mRichTapService;
++    @Nullable private Handler mRichTapHandler;
++    private Callbacks mRichTapCallbacks;
+ 
+     // Vibrator state listeners that support concurrent updates and broadcasts, but should lock
+     // while broadcasting to guarantee delivery order.
+@@ -71,6 +77,10 @@ final class VibratorController implements HalVibrator {
+         mNativeWrapper = nativeWrapper;
+         mVibratorInfo = new VibratorInfo.Builder(vibratorId).build();
+         mCurrentState = State.IDLE;
++        if (RichTapVibrationEffect.isSupported()) {
++            mRichTapService = new RichTapVibratorService();
++            mRichTapHandler = new Handler(Looper.getMainLooper());
++        }
+     }
+ 
+     @Override
+@@ -78,6 +88,7 @@ final class VibratorController implements HalVibrator {
+         Trace.traceBegin(TRACE_TAG_VIBRATOR, "HalVibrator.init");
+         try {
+             int vibratorId = mVibratorInfo.getId();
++            mRichTapCallbacks = callbacks;
+             mNativeWrapper.init(vibratorId, callbacks);
+             // Try to load VibratorInfo early.
+             VibratorInfo.Builder vibratorInfoBuilder = new VibratorInfo.Builder(vibratorId);
+@@ -276,8 +287,15 @@ final class VibratorController implements HalVibrator {
+         Trace.traceBegin(TRACE_TAG_VIBRATOR, "HalVibrator.onPrebaked");
+         try {
+             synchronized (mLock) {
+-                long duration = mNativeWrapper.perform(prebaked.getEffectId(),
+-                        prebaked.getEffectStrength(), vibrationId, stepId);
++                long duration = mRichTapService == null ? 0 : mRichTapService.tryPlayPrebaked(
++                        prebaked.getEffectId(), prebaked.getEffectStrength());
++                if (duration > 0) {
++                    mRichTapHandler.postDelayed(() -> mRichTapCallbacks.onVibrationStepComplete(
++                            mVibratorInfo.getId(), vibrationId, stepId), duration);
++                } else {
++                    duration = mNativeWrapper.perform(prebaked.getEffectId(),
++                            prebaked.getEffectStrength(), vibrationId, stepId);
++                }
+                 if (duration > 0) {
+                     updateStateAndNotifyListenersLocked(State.VIBRATING);
+                 }
+diff --git a/services/core/java/com/android/server/vibrator/VintfHalVibrator.java b/services/core/java/com/android/server/vibrator/VintfHalVibrator.java
+index 18d4319305e9e51f0df21790966dfd77347f425b..45559a205b0bec9b7519df862c9916b9dddfc131 100644
+--- a/services/core/java/com/android/server/vibrator/VintfHalVibrator.java
++++ b/services/core/java/com/android/server/vibrator/VintfHalVibrator.java
+@@ -38,6 +38,7 @@ import android.os.IBinder;
+ import android.os.IVibratorStateListener;
+ import android.os.RemoteCallbackList;
+ import android.os.RemoteException;
++import android.os.RichTapVibrationEffect;
+ import android.os.ServiceManager;
+ import android.os.Trace;
+ import android.os.VibrationEffect;
+@@ -129,6 +130,7 @@ class VintfHalVibrator {
+                 new RemoteCallbackList<>();
+ 
+         private Callbacks mCallbacks;
++        @Nullable private RichTapVibratorService mRichTapService;
+ 
+         // Vibrator state variables that are updated from synchronized blocks but can be read
+         // anytime for a snippet of the current known vibrator state/info.
+@@ -145,6 +147,9 @@ class VintfHalVibrator {
+             mVibratorInfo = new VibratorInfo.Builder(vibratorId).build();
+             mCurrentState = State.IDLE;
+             mCurrentAmplitude = 0;
++            if (RichTapVibrationEffect.isSupported()) {
++                mRichTapService = new RichTapVibratorService();
++            }
+         }
+ 
+         @Override
+@@ -371,7 +376,13 @@ class VintfHalVibrator {
+             Trace.traceBegin(TRACE_TAG_VIBRATOR, "HalVibrator.onPrebaked");
+             try {
+                 synchronized (mLock) {
+-                    int result;
++                    int result = mRichTapService == null ? 0 : mRichTapService.tryPlayPrebaked(
++                            prebaked.getEffectId(), prebaked.getEffectStrength());
++                    if (result > 0) {
++                        mHandler.postDelayed(newVibrationCallback(vibrationId, stepId), result);
++                        updateStateAndNotifyListenersLocked(State.VIBRATING);
++                        return result;
++                    }
+                     if (mVibratorInfo.hasCapability(IVibrator.CAP_PERFORM_CALLBACK)) {
+                         // Delegate vibrate with callback to native, to avoid creating a new
+                         // callback instance for each call, overloading the GC.
