@@ -1,4 +1,4 @@
-From 817286f56fa0670063cdbaa95689e6dae1f0899e Mon Sep 17 00:00:00 2001
+From 8cd1149d6bd4a32e828bbe47fcababdf2f527b39 Mon Sep 17 00:00:00 2001
 From: blazerpaul15 <blazerpaul15@gmail.com>
 Date: Sun, 22 Nov 2026 10:04:35 +0900
 Subject: [PATCH] libgui: add the two missing Oplus IGraphicBufferProducer OEM

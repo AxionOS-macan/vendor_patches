@@ -1,4 +1,4 @@
-From 10656f8598d22f66cc0eba80f7a6f18987b85f0e Mon Sep 17 00:00:00 2001
+From 7c1086fc2b0867d672b7587203ca1f2da158fc4a Mon Sep 17 00:00:00 2001
 From: blazerpaul15 <blazerpaul15@gmail.com>
 Date: Sun, 29 Nov 2026 19:53:56 +0900
 Subject: [PATCH] surfaceflinger: Hold idle refresh rate against sporadic
