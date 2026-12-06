@@ -1,4 +1,4 @@
-From f0219c856881b92309951805aa53725517d26730 Mon Sep 17 00:00:00 2001
+From 39619d408a0c533f13e8b7c7cd9e5abe82532296 Mon Sep 17 00:00:00 2001
 From: blazerpaul15 <blazerpaul15@gmail.com>
 Date: Thu, 3 Dec 2026 21:16:10 +0900
 Subject: [PATCH] base: Route prebaked vibrations through the RichTap extension
@@ -9,15 +9,18 @@ tick) as RichTap HE1 patterns through the IRichtapVibrator extension of
 IVibrator/default. The effect strength selects the pattern amplitude:
 150, 200 or 250 for light, medium or strong.
 
+Click and pop use a transient frequency of 50 and tick uses 57. The
+previous values (65 and 20) made click feel weaker than tick on the
+macan LRA, e.g. swiping to all apps versus the back gesture.
+
 The extension calls are oneway, so step completion is scheduled from a
 conservative duration estimate, as for HALs without perform callbacks.
 If the extension is missing, has another descriptor, dies or fails, the
 effect falls back to the standard HAL. Both VibratorController and
 VintfHalVibrator are covered.
 
-Adapted from EvolutionX commit e2f6cab37b429b1db24f09c2501f4117227cd5a3.
-
 Assisted-by: LLM
+Change-Id: I64040220c132bd29044a4febf6fc3f06bb786f89
 ---
  .../android/os/RichTapVibrationEffect.java    | 97 +++++++++++++++++++
  core/res/res/values/config.xml                |  3 +
@@ -32,7 +35,7 @@ Assisted-by: LLM
 
 diff --git a/core/java/android/os/RichTapVibrationEffect.java b/core/java/android/os/RichTapVibrationEffect.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..7e4c774408c570c46446c87339628f52e9827a86
+index 0000000000000000000000000000000000000000..5146d3dd30bcd5e203b65d46509329066fd9a89b
 --- /dev/null
 +++ b/core/java/android/os/RichTapVibrationEffect.java
 @@ -0,0 +1,97 @@
@@ -85,15 +88,15 @@ index 0000000000000000000000000000000000000000..7e4c774408c570c46446c87339628f52
 +    public static int[] getInnerEffect(int id) {
 +        switch (id) {
 +            case VibrationEffect.EFFECT_CLICK:
-+                return new int[]{1, 4097, 0, 100, 65, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
++                return new int[]{1, 4097, 0, 100, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 +            case VibrationEffect.EFFECT_DOUBLE_CLICK:
 +                return new int[]{1, 4097, 0, 100, 80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4097, 70, 100, 80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 +            case VibrationEffect.EFFECT_TICK:
-+                return new int[]{1, 4097, 0, 100, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
++                return new int[]{1, 4097, 0, 100, 57, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 +            case VibrationEffect.EFFECT_THUD:
 +                return new int[]{1, 4097, 0, 100, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 +            case VibrationEffect.EFFECT_POP:
-+                return new int[]{1, 4097, 0, 100, 65, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
++                return new int[]{1, 4097, 0, 100, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 +            case VibrationEffect.EFFECT_HEAVY_CLICK:
 +                return new int[]{1, 4097, 0, 100, 57, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 +            case VibrationEffect.EFFECT_TEXTURE_TICK:
