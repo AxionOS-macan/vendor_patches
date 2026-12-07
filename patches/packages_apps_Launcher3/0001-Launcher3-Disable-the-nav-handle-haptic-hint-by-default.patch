@@ -1,0 +1,29 @@
+From dad5653ea1421797377c1d170ea6e742e94f59bd Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Mon, 7 Dec 2026 11:49:46 +0900
+Subject: [PATCH] Launcher3: Disable the nav handle haptic hint by default
+
+Touching the nav handle starts a ramp of 50 LOW_TICK primitives as a
+long press hint, before the gesture is known. Swipes to home or recents
+cancel it after about 140 ms, but on RichTap even the first low scale
+ticks are felt, so every swipe buzzed before its own click.
+
+Default ENABLE_SEARCH_HAPTIC_HINT to false. Swipes keep their single
+click, and a real long press still gets the commit tick.
+
+Assisted-by: LLM
+Change-Id: Iab4a6a05f37c9795dd504cb617610056b3643aae
+
+diff --git a/quickstep/src/com/android/quickstep/DeviceConfigWrapper.kt b/quickstep/src/com/android/quickstep/DeviceConfigWrapper.kt
+index 9d7f704228865dd816526991ea6d624268b2f211..cabdc5843fe15d97b3e774878648165ae4db4e8c 100644
+--- a/quickstep/src/com/android/quickstep/DeviceConfigWrapper.kt
++++ b/quickstep/src/com/android/quickstep/DeviceConfigWrapper.kt
+@@ -102,7 +102,7 @@ class DeviceConfigWrapper private constructor(propReader: PropReader) {
+     val enableSearchHapticHint =
+         propReader.get(
+             "ENABLE_SEARCH_HAPTIC_HINT",
+-            true,
++            false,
+             "Enables haptic hint while long pressing on the bottom bar nav handle."
+         )
+ 
