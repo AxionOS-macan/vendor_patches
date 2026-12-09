@@ -1,4 +1,4 @@
-From 1a6f51a0f57f2d97b699c082017a79a5e82a7ec3 Mon Sep 17 00:00:00 2001
+From 664ef7b36656be45048ae99eee6b40f6f4b729a6 Mon Sep 17 00:00:00 2001
 From: blazerpaul15 <blazerpaul15@gmail.com>
 Date: Wed, 18 Nov 2026 18:49:57 +0900
 Subject: [PATCH] allow core framework packages in clone user
@@ -6,26 +6,20 @@ Subject: [PATCH] allow core framework packages in clone user
 Change-Id: I6d706bcbf12281549aacabee8c2408be6535b1f9
 
 diff --git a/core/res/res/values/axion_config.xml b/core/res/res/values/axion_config.xml
-index f65ba8749e94eaf0f8a8f005e6756655c9553ee3..7193417dd7d27343c7d4c15518f4b6c0e3f461e8 100644
+index b03e9ab5a75467a3bc0aa831a80cc6733570b9fd..1ce6dfbd0e47db134dbec1b9aee88fd51698e9ab 100644
 --- a/core/res/res/values/axion_config.xml
 +++ b/core/res/res/values/axion_config.xml
-@@ -54,6 +54,20 @@
-         <item>com.android.providers.media</item>
-         <item>com.android.providers.downloads</item>
-         <item>com.android.providers.settings</item>
+@@ -61,6 +61,14 @@
+         <item>com.android.keychain</item>
+         <item>com.android.ext.services</item>
+         <item>com.google.android.ext.services</item>
 +        <!-- Core framework components cloned apps depend on -->
 +        <item>android</item>
-+        <item>com.android.permissioncontroller</item>
-+        <item>com.google.android.permissioncontroller</item>
 +        <item>com.android.webview</item>
 +        <item>com.google.android.webview</item>
-+        <item>com.android.credentialmanager</item>
 +        <item>com.android.providers.media.module</item>
 +        <item>com.google.android.providers.media.module</item>
 +        <item>com.android.externalstorage</item>
-+        <item>com.android.ext.services</item>
-+        <item>com.google.android.ext.services</item>
-+        <item>com.android.keychain</item>
 +        <item>com.android.providers.calendar</item>
      </string-array>
  
