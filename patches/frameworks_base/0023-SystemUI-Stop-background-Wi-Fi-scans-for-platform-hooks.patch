@@ -1,0 +1,119 @@
+From e37007d9ed45cb9fd4144522066c494bbb42bf7b Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Sat, 12 Dec 2026 19:53:23 +0900
+Subject: [PATCH] SystemUI: Stop background Wi-Fi scans for platform hooks
+
+AxPlatformObservers registered an AccessPointController callback at
+boot and never removed it. That keeps WifiPickerTracker started, so
+SystemUI requested a full Wi-Fi scan every 10 seconds for as long as it
+ran. With Bluetooth audio playing on 2.4 GHz, each scan took about 6
+seconds and pushed ping latency to the router past 800 ms.
+
+The only consumer of KEY_WIFI_SCAN is the AxPcMode taskbar, which reads
+the connected network's signal level. Publish that from WifiRepository
+instead and drop the callback.
+
+Assisted-by: LLM
+Change-Id: Ib9bbc2ca47c07a60e94b8099274b54be525b2579
+
+diff --git a/packages/SystemUI/src/com/android/systemui/ax/AxPlatformObservers.kt b/packages/SystemUI/src/com/android/systemui/ax/AxPlatformObservers.kt
+index e3c925f017bb32f809d0ed52e84c9a9582cb1a16..292c1660f19cbe389b8621cf26b5891a6312092a 100644
+--- a/packages/SystemUI/src/com/android/systemui/ax/AxPlatformObservers.kt
++++ b/packages/SystemUI/src/com/android/systemui/ax/AxPlatformObservers.kt
+@@ -51,13 +51,14 @@ import com.android.systemui.plugins.statusbar.StatusBarStateController
+ import com.android.systemui.quicklook.QuickLookClient
+ import com.android.systemui.screenrecord.ScreenRecordUxController
+ import com.android.systemui.statusbar.StatusBarState
+-import com.android.systemui.statusbar.connectivity.AccessPointController
+ import com.android.systemui.statusbar.connectivity.MobileDataIndicators
+ import com.android.systemui.statusbar.connectivity.NetworkController
+ import com.android.systemui.statusbar.connectivity.SignalCallback
+ import com.android.systemui.statusbar.connectivity.WifiIndicators
+ import com.android.systemui.statusbar.phone.ManagedProfileController
+ import com.android.systemui.statusbar.pipeline.battery.domain.interactor.BatteryInteractor
++import com.android.systemui.statusbar.pipeline.wifi.data.repository.WifiRepository
++import com.android.systemui.statusbar.pipeline.wifi.shared.model.WifiNetworkModel
+ import com.android.systemui.statusbar.policy.BatteryController
+ import com.android.systemui.statusbar.policy.BluetoothController
+ import com.android.systemui.statusbar.policy.ConfigurationController
+@@ -73,7 +74,6 @@ import com.android.systemui.statusbar.policy.CastController
+ import com.android.systemui.statusbar.policy.CastDevice
+ import com.android.systemui.statusbar.policy.SecurityController
+ import com.android.systemui.statusbar.policy.ZenModeController
+-import com.android.wifitrackerlib.WifiEntry
+ import kotlinx.coroutines.CoroutineDispatcher
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.channels.BufferOverflow
+@@ -100,7 +100,7 @@ class AxPlatformObservers @Inject constructor(
+     private val stateManager: AxPlatformStateManager,
+     private val featureController: AxPlatformFeatureController,
+     private val networkController: NetworkController,
+-    private val accessPointController: AccessPointController,
++    private val wifiRepository: WifiRepository,
+     private val bluetoothController: BluetoothController,
+     private val hotspotController: HotspotController,
+     private val flashlightController: FlashlightController,
+@@ -172,6 +172,7 @@ class AxPlatformObservers @Inject constructor(
+         registerSmartPixels()
+         registerScreenRecord()
+         registerAmbientIndication()
++        registerWifiNetwork()
+     }
+ 
+     private fun registerControllerCallbacks() {
+@@ -190,7 +191,6 @@ class AxPlatformObservers @Inject constructor(
+         configurationController.addCallback(configurationListener)
+         statusBarStateController.addCallback(dozeCallback)
+         keyguardStateController.addCallback(keyguardCallback)
+-        accessPointController.addAccessPointCallback(accessPointCallback)
+         securityController.addCallback(vpnCallback)
+         castController.addCallback(castCallback)
+     }
+@@ -454,30 +454,28 @@ class AxPlatformObservers @Inject constructor(
+         }
+     }
+ 
+-    private val accessPointCallback = object : AccessPointController.AccessPointCallback {
+-        override fun onAccessPointsChanged(accessPoints: List<WifiEntry>) {
+-            featureController.latestAccessPoints = accessPoints.toList()
+-            val networks = ArrayList<Bundle>()
+-            accessPoints.forEach { ap ->
+-                if (ap.getLevel() != -1) {
++    // Publish only the connected network. Holding an AccessPointController
++    // callback keeps WifiPickerTracker started, which rescans every 10 seconds
++    // for as long as SystemUI runs and starves the 2.4 GHz link during
++    // Bluetooth audio. The status bar already tracks the connected network.
++    private fun registerWifiNetwork() {
++        scope.launch(bgDispatcher) {
++            wifiRepository.wifiNetwork.collect { network ->
++                val networks = ArrayList<Bundle>()
++                if (network is WifiNetworkModel.Active) {
+                     networks.add(Bundle().apply {
+-                        putString("title", ap.getTitle())
+-                        putString("key", ap.getKey())
+-                        putBoolean("isConnected",
+-                            ap.getConnectedState() == WifiEntry.CONNECTED_STATE_CONNECTED)
+-                        putBoolean("isSaved", ap.isSaved())
+-                        putInt("level", ap.getLevel())
+-                        putInt("security", ap.getSecurity())
++                        putString("title", network.ssid ?: "")
++                        putString("key", network.ssid ?: "")
++                        putBoolean("isConnected", true)
++                        putBoolean("isSaved", true)
++                        putInt("level", network.level)
+                     })
+                 }
++                stateManager.broadcastState(AxPlatformClient.KEY_WIFI_SCAN, Bundle().apply {
++                    putParcelableArrayList("networks", networks)
++                })
+             }
+-            stateManager.broadcastState(AxPlatformClient.KEY_WIFI_SCAN, Bundle().apply {
+-                putParcelableArrayList("networks", networks)
+-            })
+         }
+-
+-        override fun onSettingsActivityTriggered(intent: Intent?) {}
+-        override fun onWifiScan(isScan: Boolean) {}
+     }
+ 
+     private fun getAllBluetoothDevices() = featureController.getAllBluetoothDevices()
