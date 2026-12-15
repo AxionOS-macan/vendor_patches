@@ -1,0 +1,137 @@
+From c2122d5b35237be480d0f2187c3a42e9cd2df594 Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Tue, 15 Dec 2026 22:44:11 +0900
+Subject: [PATCH] ax_settings: Add Plus Key to the homepage
+
+Show a Plus Key entry below Battery when the PlusKey app is installed,
+and open its settings when tapped.
+
+Assisted-by: LLM
+Change-Id: I5cb31650ad019a43370e330b041b0383006c21c8
+
+diff --git a/ax_settings/res/drawable/ic_homepage_pluskey.xml b/ax_settings/res/drawable/ic_homepage_pluskey.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..2b20039581ede3a87617ad68c0035b216eaf3bc1
+--- /dev/null
++++ b/ax_settings/res/drawable/ic_homepage_pluskey.xml
+@@ -0,0 +1,23 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Plus Key: the side of the phone with its key being pressed, in a circle.
++     Shape taken from the OxygenOS Settings "Shortcut button" icon (magic_cube_ic_oplus). -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++
++    <path
++        android:fillColor="@android:color/white"
++        android:pathData="M10.508,13.327C10.662,13.137 10.662,12.865 10.508,12.674L9.324,11.208C9.017,10.827 8.401,11.044 8.401,11.534L8.401,12.386L6.443,12.386C6.104,12.386 5.828,12.661 5.828,13.001C5.828,13.34 6.104,13.616 6.443,13.616L8.401,13.616L8.401,14.467C8.401,14.957 9.017,15.175 9.324,14.793L10.508,13.327Z" />
++
++    <path
++        android:fillColor="@android:color/white"
++        android:pathData="M16.662,7.732L16.58,7.731C16.203,7.731 15.882,7.731 15.6,7.803C14.78,8.011 14.139,8.651 13.931,9.471C13.859,9.754 13.86,10.075 13.86,10.452L13.86,10.534V20.538C13.86,20.952 14.196,21.288 14.61,21.288C15.024,21.288 15.36,20.952 15.36,20.538V10.534C15.36,10.029 15.366,9.916 15.385,9.841C15.458,9.554 15.682,9.329 15.969,9.256C16.044,9.237 16.157,9.232 16.662,9.232H19.566C19.98,9.232 20.316,8.896 20.316,8.482C20.316,8.067 19.98,7.732 19.566,7.732H16.662ZM12.493,10.474C12.031,10.474 11.658,10.852 11.662,11.314L11.697,14.705C11.702,15.16 12.073,15.527 12.528,15.527H13.094C13.237,15.527 13.354,15.411 13.354,15.268V10.734C13.354,10.591 13.237,10.474 13.094,10.474H12.493Z" />
++
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="@android:color/white"
++        android:strokeWidth="1.5"
++        android:pathData="M12,12m-9.25,0a9.25,9.25 0,1 1,18.5 0a9.25,9.25 0,1 1,-18.5 0" />
++</vector>
+diff --git a/ax_settings/res/values/strings.xml b/ax_settings/res/values/strings.xml
+index 63bf5cef3c98259553be33dee5fc989f0bdd10a5..2f00e34ac0f81176d27f70acd7ca3d934a3b5769 100644
+--- a/ax_settings/res/values/strings.xml
++++ b/ax_settings/res/values/strings.xml
+@@ -2,6 +2,7 @@
+ <resources>
+     <string name="gms_enabled_title">Google services</string>
+     <string name="wellbeing_title">Digital wellbeing</string>
++    <string name="pluskey_title">Plus Key</string>
+     <string name="axion_hub_title">Personalize</string>
+     <string name="axion_themepicker_title">Wallpaper &amp; styles</string>
+ </resources>
+diff --git a/ax_settings/src/com/android/settings/homepage/ComposeHomepageController.kt b/ax_settings/src/com/android/settings/homepage/ComposeHomepageController.kt
+index 98f9c445b16c234f9da14839f9937eb9222a2d4a..8b1f17cb6c5bb3e865e3f21e84fae4599d5d2f17 100644
+--- a/ax_settings/src/com/android/settings/homepage/ComposeHomepageController.kt
++++ b/ax_settings/src/com/android/settings/homepage/ComposeHomepageController.kt
+@@ -53,6 +53,8 @@ class ComposeHomepageController(private val activity: SettingsHomepageActivity)
+         private const val WELLBEING_ACTIVITY = "com.google.android.apps.wellbeing.settings.TopLevelSettingsActivity"
+         private const val GOOGLE_PKG = "com.google.android.gms"
+         private const val GOOGLE_ACTIVITY = "com.google.android.gms.app.settings.GoogleSettingsIALink"
++        private const val PLUSKEY_PKG = "com.oplus.pluskey"
++        private const val PLUSKEY_ACTIVITY = "com.oplus.pluskey.ui.PlusKeyActivity"
+ 
+         private const val ABOUT_FRAGMENT_CLASS = "com.android.settings.deviceinfo.axion.AxionAboutFragment"
+         private const val PERSONALIZE_FRAGMENT_CLASS = "com.android.settings.personalize.PersonalizeFragment"
+@@ -123,7 +125,8 @@ class ComposeHomepageController(private val activity: SettingsHomepageActivity)
+             isEmergencyAvailable = activity.resources.getBoolean(R.bool.config_show_emergency_settings),
+             isSupportAvailable = FeatureFactory.featureFactory.supportFeatureProvider != null,
+             isWellbeingAvailable = isActivityResolvable(WELLBEING_PKG, WELLBEING_ACTIVITY),
+-            isGoogleAvailable = isActivityResolvable(GOOGLE_PKG, GOOGLE_ACTIVITY)
++            isGoogleAvailable = isActivityResolvable(GOOGLE_PKG, GOOGLE_ACTIVITY),
++            isPlusKeyAvailable = isActivityResolvable(PLUSKEY_PKG, PLUSKEY_ACTIVITY)
+         )
+ 
+         return fragment
+@@ -147,6 +150,7 @@ class ComposeHomepageController(private val activity: SettingsHomepageActivity)
+             "axion_themepicker" -> { launchWallpaperAndStyles(); return }
+             "top_level_wellbeing" -> { launchExternalSettings(WELLBEING_PKG, WELLBEING_ACTIVITY); return }
+             "top_level_google" -> { launchExternalSettings(GOOGLE_PKG, GOOGLE_ACTIVITY); return }
++            "top_level_pluskey" -> { launchExternalSettings(PLUSKEY_PKG, PLUSKEY_ACTIVITY); return }
+         }
+         val screen = fragment.preferenceScreen
+         val pref = screen?.findPreference<Preference>(key)
+diff --git a/ax_settings/src/com/android/settings/homepage/SettingsHomepageCompose.kt b/ax_settings/src/com/android/settings/homepage/SettingsHomepageCompose.kt
+index 62d7fab2095851dd2f3adfd994da321eb845e5a0..a281146f1b31d504ef558c4a5b298602a891407f 100644
+--- a/ax_settings/src/com/android/settings/homepage/SettingsHomepageCompose.kt
++++ b/ax_settings/src/com/android/settings/homepage/SettingsHomepageCompose.kt
+@@ -84,6 +84,7 @@ import androidx.compose.ui.layout.ContentScale
+ import androidx.compose.ui.platform.ComposeView
+ import androidx.compose.ui.platform.LocalDensity
+ import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.res.vectorResource
+ import androidx.compose.ui.unit.Density
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
+@@ -123,6 +124,7 @@ fun SettingsHomepageScreen(
+     isSupportAvailable: Boolean = false,
+     isWellbeingAvailable: Boolean = false,
+     isGoogleAvailable: Boolean = false,
++    isPlusKeyAvailable: Boolean = false,
+     modifier: Modifier = Modifier,
+ ) {
+     val connectionItems = listOf(
+@@ -140,11 +142,12 @@ fun SettingsHomepageScreen(
+         add(SettingsEntry(Icons.Outlined.Notifications, stringResource(R.string.configure_notification_settings), key = "top_level_notifications"))
+         add(SettingsEntry(Icons.Outlined.DoNotDisturb, stringResource(R.string.zen_modes_list_title), key = "top_level_priority_modes"))
+     }
+-    val appsItems = listOf(
+-        SettingsEntry(Icons.Outlined.Apps, stringResource(R.string.apps_dashboard_title), key = "top_level_apps"),
+-        SettingsEntry(Icons.Outlined.BatteryStd, stringResource(R.string.power_usage_summary_title), key = "top_level_battery"),
+-        SettingsEntry(Icons.Outlined.Storage, stringResource(R.string.storage_settings), key = "top_level_storage"),
+-    )
++    val appsItems = buildList {
++        add(SettingsEntry(Icons.Outlined.Apps, stringResource(R.string.apps_dashboard_title), key = "top_level_apps"))
++        add(SettingsEntry(Icons.Outlined.BatteryStd, stringResource(R.string.power_usage_summary_title), key = "top_level_battery"))
++        if (isPlusKeyAvailable) add(SettingsEntry(ImageVector.vectorResource(AxSettingsR.drawable.ic_homepage_pluskey), stringResource(AxSettingsR.string.pluskey_title), key = "top_level_pluskey"))
++        add(SettingsEntry(Icons.Outlined.Storage, stringResource(R.string.storage_settings), key = "top_level_storage"))
++    }
+     val securityItems = buildList {
+         add(SettingsEntry(Icons.Outlined.Accessibility, stringResource(R.string.accessibility_settings), key = "top_level_accessibility"))
+         if (isSafetyCenterAvailable) {
+@@ -363,6 +366,7 @@ object SettingsHomepageComposeInterop {
+         isSupportAvailable: Boolean,
+         isWellbeingAvailable: Boolean,
+         isGoogleAvailable: Boolean,
++        isPlusKeyAvailable: Boolean,
+     ) {
+         view.setContent {
+             val userNameMutableState = remember { mutableStateOf(userName) }
+@@ -383,6 +387,7 @@ object SettingsHomepageComposeInterop {
+                     isSupportAvailable = isSupportAvailable,
+                     isWellbeingAvailable = isWellbeingAvailable,
+                     isGoogleAvailable = isGoogleAvailable,
++                    isPlusKeyAvailable = isPlusKeyAvailable,
+                 )
+             }
+         }
