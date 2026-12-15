@@ -1,4 +1,4 @@
-From 6a2b01c763abff8634be778e54538e766b005616 Mon Sep 17 00:00:00 2001
+From 76a71797c9c156245366a9447acc5c7fb9aee38a Mon Sep 17 00:00:00 2001
 From: blazerpaul15 <blazerpaul15@gmail.com>
 Date: Sun, 22 Nov 2026 22:56:06 +0900
 Subject: [PATCH] Parts: Only show bypass charging on supported devices

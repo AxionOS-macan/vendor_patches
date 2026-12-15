@@ -1,11 +1,11 @@
-From f6edd63c2a2c8e9ed0c814c926e4945d2799e31e Mon Sep 17 00:00:00 2001
+From 666eeb4b70ec58bdd9e2ac6b27a6d19a728c25df Mon Sep 17 00:00:00 2001
 From: Jonas Salo <salomannen1234@gmail.com>
 Date: Fri, 7 Aug 2026 21:20:02 +0200
 Subject: [PATCH] Parts: Add bypass charging to Charging Control
 
 
 diff --git a/res/values/strings.xml b/res/values/strings.xml
-index 0fe103ebf4142b250904b3be7406e21bde9bd093..541357efeb6432ead28a4610e20c8378c6f15f98 100644
+index b077625dcfc3c87539905a0d245b9b4f19017858..a22fde04d6c152d02faeedb18d50462c8047fce8 100644
 --- a/res/values/strings.xml
 +++ b/res/values/strings.xml
 @@ -71,6 +71,10 @@

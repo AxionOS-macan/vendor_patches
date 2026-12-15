@@ -1,4 +1,4 @@
-From d9f5f821b1cfc4ad6fb1b1c949fc409bed7e6bf8 Mon Sep 17 00:00:00 2001
+From 5706b7a5bc792cb194a20dac0b0df876df7d4f0f Mon Sep 17 00:00:00 2001
 From: Jonas Salo <salomannen1234@gmail.com>
 Date: Fri, 7 Aug 2026 21:20:02 +0200
 Subject: [PATCH] sdk: Integrate bypass charging with charging control
@@ -106,10 +106,10 @@ index 289d9b61185a1dd06c769e2cd3c408c7aa99e8e4..6e245aa762d4593640c5d3b061de1bee
      <!-- Lockscreen rotation default -->
      <java-symbol type="bool" name="config_lockScreenRotationEnabledByDefault" />
 diff --git a/sdk/src/java/lineageos/providers/LineageSettings.java b/sdk/src/java/lineageos/providers/LineageSettings.java
-index 8224f60a6a5f22e4c8d37d8768d297186f494eeb..80da7b5919f832f4313742502eee35e5de8148c6 100644
+index d31849c160df81ec08c45ddb0d770ea24c10967c..ef71807ba757272d23901c48258a6c4e46736670 100644
 --- a/sdk/src/java/lineageos/providers/LineageSettings.java
 +++ b/sdk/src/java/lineageos/providers/LineageSettings.java
-@@ -1421,7 +1421,7 @@ public final class LineageSettings {
+@@ -1420,7 +1420,7 @@ public final class LineageSettings {
  
          /** @hide */
          public static final Validator CHARGING_CONTROL_LIMIT_VALIDATOR =

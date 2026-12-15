@@ -1,0 +1,21 @@
+From b16537cd5a7c3d2530a43192ef088dd442f22eaa Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Thu, 16 Jul 2026 18:48:23 +0900
+Subject: [PATCH] base: Let system callers start Circle to Search
+
+Change-Id: I51415d47819bfe483ee614198911516f816a5fbc
+
+diff --git a/services/contextualsearch/java/com/android/server/contextualsearch/ContextualSearchManagerService.java b/services/contextualsearch/java/com/android/server/contextualsearch/ContextualSearchManagerService.java
+index fecb6d2c92c342da9075aa1c22550ede446d77e7..b285fbc56a21fa96ac8d2d621e92ba9a9a01e892 100644
+--- a/services/contextualsearch/java/com/android/server/contextualsearch/ContextualSearchManagerService.java
++++ b/services/contextualsearch/java/com/android/server/contextualsearch/ContextualSearchManagerService.java
+@@ -454,7 +454,8 @@ public class ContextualSearchManagerService extends SystemService {
+ 
+     private void enforcePermission(@NonNull final String func) {
+         final Context ctx = getContext();
+-        if (!(ctx.checkCallingPermission(ACCESS_CONTEXTUAL_SEARCH) == PERMISSION_GRANTED
++        if (!(Binder.getCallingUid() == Process.SYSTEM_UID
++                || ctx.checkCallingPermission(ACCESS_CONTEXTUAL_SEARCH) == PERMISSION_GRANTED
+                 || isCallerTemporary())) {
+             final String msg = "Permission Denial: Cannot call " + func + " from pid="
+                     + Binder.getCallingPid() + ", uid=" + Binder.getCallingUid();
